@@ -1,4 +1,4 @@
-import { Button, IconButton } from "../ui/controls";
+import { Button, IconButton, SearchField } from "../ui/controls";
 import { Checkbox } from "../ui/choice";
 import { Film, Images, LibraryBig, MoreHorizontal, Music2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +24,7 @@ const categories = {
   image: { label: "图片", icon: Images },
   audio: { label: "音频", icon: Music2 },
 } satisfies Record<MediaCategory, { label: string; icon: typeof Film }>;
-const categoryOrder: MediaCategory[] = ["video", "image", "audio"];
+const categoryOrder: MediaCategory[] = ["image", "video", "audio"];
 
 type LoadState<T> = { status: "loading" | "error" } | { status: "ready"; items: T[] };
 type WorkspaceDialog = { kind: "upload" } | { kind: "rename" | "preview"; file: MediaFile };
@@ -157,12 +157,12 @@ export function MediaLibraryPage({ libraryId, fileId }: { libraryId?: string; fi
               <p role="status">此媒体库已不存在。</p>
               <Button type="button" onClick={() => select(undefined, true)}>返回媒体库</Button>
             </> : bases.length ? <>
-              <p>选择一个媒体库，查看其中的视频、图片和音频。</p>
+              <p>选择一个媒体库，查看其中的图片、视频和音频。</p>
               <div className="media-library-landing__choices">{bases.map((base) => (
                 <Button type="button" key={base.id} onClick={() => select(base.id)}>{base.name}</Button>
               ))}</div>
             </> : <>
-              <p>创建媒体库，集中保存视频、图片和音频。</p>
+              <p>创建媒体库，集中保存图片、视频和音频。</p>
               {createButton()}
             </>}
         </div>
@@ -208,18 +208,24 @@ function MediaWorkspace({ fileId, library, online, filesRevision, librarySaved, 
   const [files, setFiles] = useState<LoadState<MediaFile>>({ status: "loading" });
   const [refresh, setRefresh] = useState(0);
   const [dialog, setDialog] = useState<WorkspaceDialog>();
-  const [category, setCategory] = useState<MediaCategory>("video");
+  const [chosenCategory, setCategory] = useState<MediaCategory>();
+  const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteFiles, setDeleteFiles] = useState<MediaFile[]>();
   const [deleting, setDeleting] = useState(false);
   const [deleteReport, setDeleteReport] = useState<{ message: string; entries: { name: string; result: MediaDeleteItemResult }[] }>();
   const deleteInProgress = useRef(false);
+  const filesRef = useRef<HTMLElement>(null);
   const categoriesRef = useRef<HTMLDivElement>(null);
   const openedFileLink = useRef(false);
   const libraryId = library.id;
   const items = files.status === "ready" ? files.items : [];
-  const visibleFiles = items.filter((file) => file.category === category);
+  // 首次打开优先展示有内容的分类，搜索和手动切换时不擅自跳到其他分类。
+  const category = chosenCategory ?? categoryOrder.find((key) => items.some((file) => file.category === key)) ?? "image";
+  const keyword = query.trim().toLowerCase();
+  const matches = keyword ? items.filter((file) => file.name.toLowerCase().includes(keyword)) : items;
+  const visibleFiles = matches.filter((file) => file.category === category);
   const selectedFiles = visibleFiles.filter((file) => selected.has(file.id));
   const close = () => setDialog(undefined);
 
@@ -240,6 +246,7 @@ function MediaWorkspace({ fileId, library, online, filesRevision, librarySaved, 
     const controller = new AbortController();
     void runApiTask(() => api.listMediaFiles(libraryId, controller.signal), { operation: "读取库内媒体文件" }).then((result) => {
       if (controller.signal.aborted) return;
+      if (result.status === "success" && !result.data.files.length) setQuery("");
       setFiles(result.status === "success" ? { status: "ready", items: result.data.files } : { status: "error" });
     });
     return () => controller.abort();
@@ -250,8 +257,19 @@ function MediaWorkspace({ fileId, library, online, filesRevision, librarySaved, 
     setRefresh((value) => value + 1);
   }
 
+  /** 仅在工具栏已吸顶时回到首条结果，避免每次输入都推动页面。 */
+  function showFirstResult() {
+    const section = filesRef.current;
+    if (!section) return;
+    const scroller = section.closest(window.matchMedia("(max-width: 760px)").matches ? ".media-library" : ".media-library-workspace");
+    if (!scroller || !scroller.scrollTop) return;
+    const offset = section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    if (offset < 0) scroller.scrollTop += offset;
+  }
+
   function chooseCategory(next: MediaCategory) {
     if (next === category) return;
+    showFirstResult();
     setSelected(new Set());
     setDeleteReport(undefined);
     setNotice("");
@@ -316,6 +334,8 @@ function MediaWorkspace({ fileId, library, online, filesRevision, librarySaved, 
   }
 
   async function saved(file: MediaFile, uploading: boolean) {
+    // 上传或重命名后保证刚保存的文件可见。
+    if (!file.name.toLowerCase().includes(keyword)) setQuery("");
     chooseCategory(file.category);
     setFiles((current) => current.status === "ready"
       ? { status: "ready", items: uploading ? [file, ...current.items] : current.items.map((item) => item.id === file.id ? file : item) }
@@ -347,25 +367,35 @@ function MediaWorkspace({ fileId, library, online, filesRevision, librarySaved, 
         {result.status === "cleanup_failed" && "。服务重启时会继续回收。"}
       </li>)}</ul>}
     </section>}
-    <section className="media-library-files" aria-label="库内文件">
-      <div ref={categoriesRef} tabIndex={-1} className="media-library-categories" role="group" aria-label="媒体类别">
-        {categoryOrder.map((key) => {
-          const { icon: Icon, label } = categories[key];
-          const count = items.filter((file) => file.category === key).length;
-          return <Button type="button" key={key} aria-pressed={category === key}
-            disabled={deleting} onClick={() => chooseCategory(key)}>
-            <Icon size={16} aria-hidden="true" />{label}{files.status === "ready" && <small>{count}</small>}
-          </Button>;
-        })}
-        {selectedFiles.length > 0 && <Button variant="danger" type="button"
-          disabled={!online || deleting || !selectedFiles.length || selectedFiles.length > 5000} onClick={() => setDeleteFiles(selectedFiles)}>
-          批量删除（已选 {selectedFiles.length} 项）
-        </Button>}
+    <section ref={filesRef} className="media-library-files" aria-label="库内文件">
+      <div className="media-library-toolbar">
+        <div ref={categoriesRef} tabIndex={-1} className="media-library-categories" role="group" aria-label="媒体类别">
+          {categoryOrder.map((key) => {
+            const { icon: Icon, label } = categories[key];
+            const count = matches.filter((file) => file.category === key).length;
+            return <Button key={key} size="sm" aria-pressed={category === key}
+              disabled={deleting} onClick={() => chooseCategory(key)}>
+              <Icon size={16} aria-hidden="true" />{label}{files.status === "ready" && <small>{count}</small>}
+            </Button>;
+          })}
+        </div>
+        {files.status === "ready" && items.length > 0 && <SearchField label="搜索库内文件" placeholder="搜索文件名"
+          value={query} onChange={(value) => {
+            showFirstResult();
+            setQuery(value);
+            // 避免隐藏的勾选项在清空搜索后重新加入删除范围。
+            setSelected(new Set());
+          }} />}
+        {selectedFiles.length > 0 && <div className="media-library-selection">
+          <Button variant="ghost" disabled={deleting} onClick={() => setSelected(new Set())}>取消选择</Button>
+          <Button variant="danger" disabled={!online || deleting || selectedFiles.length > 5000}
+            onClick={() => setDeleteFiles(selectedFiles)}>批量删除（已选 {selectedFiles.length} 项）</Button>
+        </div>}
       </div>
       {files.status === "loading" ? <p className="media-library-file-state" role="status">正在读取文件…</p> :
         files.status === "error" ? <div className="media-library-file-state"><p role="alert">无法读取库内文件。</p>
           <Button type="button" onClick={reload}>重新读取文件</Button></div> :
-        visibleFiles.length ? <ul className="media-library-grid">
+        visibleFiles.length ? <ul className="media-library-grid" data-category={category}>
           {visibleFiles.map((file) => <li key={file.id}>
             <button type="button" className="media-library-file" aria-label={"预览 " + file.name}
               onClick={() => setDialog({ kind: "preview", file })}>
@@ -383,7 +413,7 @@ function MediaWorkspace({ fileId, library, online, filesRevision, librarySaved, 
             </div>
           </li>)}
         </ul> : <div className="media-library-file-state">
-          <p>{items.length ? "此类别暂无" + categories[category].label + "。" : "此媒体库尚无文件。"}</p>
+          <p role="status">{keyword ? "没有匹配的" + categories[category].label + "。" : items.length ? "此类别暂无" + categories[category].label + "。" : "此媒体库尚无文件。"}</p>
           {!items.length && <Button type="button" disabled={!online}
             onClick={() => setDialog({ kind: "upload" })}>上传文件</Button>}
         </div>}
@@ -392,7 +422,12 @@ function MediaWorkspace({ fileId, library, online, filesRevision, librarySaved, 
       onSaved={(file) => void saved(file, true)} />}
     {dialog?.kind === "rename" && <MediaNameDialog library={library} file={dialog.file} online={online} onClose={close}
       onSaved={(file) => void saved(file, false)} onRefresh={reload} />}
-    {dialog?.kind === "preview" && <MediaPreview file={dialog.file} onClose={close} returnFocusSelector="[data-media-upload]" />}
+    {dialog?.kind === "preview" && <MediaPreview file={dialog.file} onClose={close} returnFocusSelector="[data-media-upload]"
+      pager={dialog.file.category === "image" && visibleFiles.length > 1 ? {
+        index: visibleFiles.findIndex((file) => file.id === dialog.file.id),
+        count: visibleFiles.length,
+        onChange: (index) => setDialog({ kind: "preview", file: visibleFiles[index] }),
+      } : undefined} />}
     {deleteFiles && <MediaFileDeleteDialog libraryName={library.name} files={deleteFiles} online={online} busy={deleting}
       onCancel={() => setDeleteFiles(undefined)} onConfirm={() => void removeFiles()} />}
   </section>;

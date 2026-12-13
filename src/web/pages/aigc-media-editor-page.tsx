@@ -1,10 +1,11 @@
 import { Button, IconButton, NumberField, TextField } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
+import { Pagination } from "../ui/presentation";
 import { Tabs } from "../ui/tabs";
 import { Checkbox } from "../ui/choice";
 import { SearchSelect } from "../ui/search-select";
 import {
-  AudioLines, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Download, Film, FolderOpen,
+  AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Download, Film, FolderOpen,
   GripVertical, Image as ImageIcon, ImagePlus, LoaderCircle, Pause, Play, Plus, Scissors,
   Settings2, Trash2, Volume2, VolumeX,
 } from "lucide-react";
@@ -12,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AigcMediaClip, AigcMediaClipInput, AigcMediaProject, AigcMediaProjectKind, AigcMediaRenderJob,
 } from "../../shared/aigc-media-editor-contracts";
-import type { AigcOutputItem, AigcOutputKind } from "../../shared/aigc-contracts";
+import type { AigcOutputItem, AigcOutputKind, AigcOutputPage } from "../../shared/aigc-contracts";
 import { aigcMediaRenderUrl, aigcTaskAssetUrl, aigcTaskThumbnailUrl, api } from "../api";
 import { useApiTask, type ApiTaskPolicy } from "../api-task-provider";
 
@@ -29,9 +30,7 @@ export function AigcMediaEditorPage() {
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [creatingKind, setCreatingKind] = useState<AigcMediaProjectKind>();
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [libraryKind, setLibraryKind] = useState<AigcOutputKind>("video");
-  const [outputs, setOutputs] = useState<AigcOutputItem[]>([]);
-  const [outputsLoading, setOutputsLoading] = useState(false);
+  const [visualKind, setVisualKind] = useState<"image" | "video">();
   const [selectedClipId, setSelectedClipId] = useState("");
   const [playheadMs, setPlayheadMs] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -79,18 +78,6 @@ export function AigcMediaEditorPage() {
     // 首次进入只加载一次；后续刷新由明确操作触发。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    if (!libraryOpen || !project) return;
-    let active = true;
-    setOutputsLoading(true);
-    void runApiTask(() => api.getAigcOutputs(libraryKind, "desc", 1, 96), {
-      operation: "加载 AIGC 产物", expected: editorExpected(setError),
-    }).then((result) => {
-      if (active && result.status === "success") setOutputs(result.data.items);
-    }).finally(() => { if (active) setOutputsLoading(false); });
-    return () => { active = false; };
-  }, [libraryKind, libraryOpen, project, runApiTask]);
 
   useEffect(() => {
     if (!renderJob || (renderJob.status !== "queued" && renderJob.status !== "running")) return;
@@ -170,7 +157,6 @@ export function AigcMediaEditorPage() {
 
   const openLibrary = () => {
     if (!project) return;
-    setLibraryKind(project.kind === "audio" ? "audio" : "video");
     setLibraryOpen(true);
   };
 
@@ -279,7 +265,7 @@ export function AigcMediaEditorPage() {
 
     {projectDialogOpen ? <ProjectDialog projects={projects} current={project} creatingKind={creatingKind} error={error}
       onClose={() => setProjectDialogOpen(false)} onSelect={selectProject} onCreate={(kind) => void createProject(kind)} /> : null}
-    {libraryOpen ? <AssetLibrary project={project} kind={libraryKind} items={outputs} loading={outputsLoading} onKindChange={setLibraryKind} onAdd={(item) => void addOutput(item)} onClose={() => setLibraryOpen(false)} /> : null}
+    {libraryOpen ? <AssetLibrary project={project} visualKind={visualKind} saving={saving} onKindChange={setVisualKind} onAdd={(item) => void addOutput(item)} onClose={() => setLibraryOpen(false)} /> : null}
   </main>;
 }
 
@@ -419,15 +405,69 @@ function TimelineClip({ clip, index, count, selected, saving, onSelect, onMove, 
 }
 
 /** 从真实 AIGC 产物中选择与当前工程兼容的素材。 */
-function AssetLibrary({ project, kind, items, loading, onKindChange, onAdd, onClose }: { project: AigcMediaProject; kind: AigcOutputKind; items: AigcOutputItem[]; loading: boolean; onKindChange: (kind: AigcOutputKind) => void; onAdd: (item: AigcOutputItem) => void; onClose: () => void }) {
+function AssetLibrary({ project, visualKind, saving, onKindChange, onAdd, onClose }: {
+  project: AigcMediaProject;
+  visualKind?: "video" | "image";
+  saving: boolean;
+  onKindChange: (kind: "image" | "video") => void;
+  onAdd: (item: AigcOutputItem) => void;
+  onClose: () => void;
+}) {
+  const { runApiTask } = useApiTask();
+  const kind = project.kind === "audio" ? "audio" : visualKind ?? "image";
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<AigcOutputPage>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const kinds: { id: AigcOutputKind; label: string }[] = project.kind === "video"
-    ? [{ id: "video", label: "视频" }, { id: "image", label: "图片" }]
+    ? [{ id: "image", label: "图片" }, { id: "video", label: "视频" }]
     : [{ id: "audio", label: "音频" }];
+
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    setResult(undefined);
+    void runApiTask(() => api.getAigcOutputs(kind, "desc", page, 24), {
+      operation: "加载剪辑可用产物",
+    }).then((response) => {
+      if (!active) return;
+      if (response.status !== "success") {
+        setFailed(true);
+        return;
+      }
+      // 仅首次且没有图片时切到视频，之后尊重用户手动选择的分类。
+      if (!visualKind && kind === "image" && !response.data.counts.image && response.data.counts.video) {
+        onKindChange("video");
+        return;
+      }
+      setResult(response.data);
+    });
+    return () => { active = false; };
+  }, [attempt, kind, onKindChange, page, runApiTask, visualKind]);
+
   return <Dialog title="选择产物" closeLabel="关闭产物库" onClose={onClose} drawer="right" className="aigc-media-editor-library">
-    <Tabs label="可用产物类型" panelId="editor-library-panel" items={kinds} value={kind} onChange={onKindChange} />
+    <Tabs label="可用产物类型" panelId="editor-library-panel" items={kinds} value={kind} onChange={(next) => {
+      if (next !== kind && (next === "image" || next === "video")) {
+        setPage(1);
+        onKindChange(next);
+      }
+    }} />
     <div id="editor-library-panel" role="tabpanel" aria-labelledby={`editor-library-panel-${kind}`} tabIndex={0}>
-      {loading ? <div className="aigc-media-editor-library__empty"><LoaderCircle className="is-spinning" size={24} aria-hidden="true" /><span>正在加载产物…</span></div> : items.length ? <div className="aigc-media-editor-library__items">{items.map((item) => <button key={`${item.taskId}-${item.id}`} type="button" onClick={() => onAdd(item)}>{item.kind === "image" ? <img src={aigcTaskThumbnailUrl(item.taskId, item.id)} alt="" /> : item.kind === "video" ? <video src={aigcTaskAssetUrl(item.taskId, item.id)} muted preload="metadata" /> : <AudioLines size={26} aria-hidden="true" />}<span><strong title={item.name}>{item.name}</strong><small>{formatBytes(item.size)}</small></span><Plus size={16} aria-hidden="true" /></button>)}</div> : <div className="aigc-media-editor-library__empty"><ImageIcon size={26} aria-hidden="true" /><span>暂无可用{kind === "image" ? "图片" : kind === "video" ? "视频" : "音频"}产物</span></div>}
+      {failed ? <Button onClick={() => setAttempt((value) => value + 1)}>重新读取产物</Button>
+        : !result ? <div className="aigc-media-editor-library__empty" role="status"><LoaderCircle className="is-spinning" size={24} aria-hidden="true" />正在加载产物…</div>
+        : result.items.length ? <div className="aigc-media-editor-library__items">{result.items.map((item) => {
+          const added = project.clips.some(({ source }) => source.taskId === item.taskId && source.assetId === item.id);
+          return <Button key={`${item.taskId}-${item.id}`} disabled={saving || added} onClick={() => onAdd(item)}>
+            {item.kind === "image" ? <img loading="lazy" src={aigcTaskThumbnailUrl(item.taskId, item.id)} alt="" />
+              : item.kind === "video" ? <video src={aigcTaskAssetUrl(item.taskId, item.id)} muted preload="metadata" />
+              : <AudioLines size={26} aria-hidden="true" />}
+            <span><strong title={item.name}>{item.name}</strong><small>{added && "已添加 · "}{formatBytes(item.size)}</small></span>
+            {added ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+          </Button>;
+        })}</div>
+        : <div className="aigc-media-editor-library__empty"><ImageIcon size={26} aria-hidden="true" />暂无可用{kinds.find((item) => item.id === kind)?.label}产物</div>}
     </div>
+    {result && result.totalPages > 1 && <Pagination label="剪辑产物分页" page={result.page} total={result.totalPages} onChange={setPage} />}
   </Dialog>;
 }
 

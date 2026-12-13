@@ -2,6 +2,7 @@ import { Dialog } from "../ui/dialog";
 import { Tabs } from "../ui/tabs";
 import { Pagination } from "../ui/presentation";
 import { SearchSelect } from "../ui/search-select";
+import { ImagePager } from "../components/image-pager";
 import { SaveMediaResultButton } from "../components/media-library-actions";
 import "../media-lightbox.css";
 import { Download, File, FileAudio, Image as ImageIcon } from "lucide-react";
@@ -27,7 +28,8 @@ export function AigcOutputsPage() {
   const [result, setResult] = useState<{ key: string; kind: AigcOutputKind; data: AigcOutputPage }>();
   const requestKey = `${kind}/${sort}/${page}`;
   const visibleResult = result?.key === requestKey ? result.data : undefined;
-  const [preview, setPreview] = useState<AigcOutputItem>();
+  const [previewIndex, setPreviewIndex] = useState<number>();
+  const preview = previewIndex === undefined ? undefined : visibleResult?.items[previewIndex];
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   const error = failure?.key === requestKey ? failure.message : undefined;
 
@@ -49,7 +51,7 @@ export function AigcOutputsPage() {
   const selectKind = (next: AigcOutputKind) => {
     setKind(next);
     setPage(1);
-    setPreview(undefined);
+    setPreviewIndex(undefined);
   };
   const changeSort = (next: "asc" | "desc") => {
     setSort(next);
@@ -75,14 +77,16 @@ export function AigcOutputsPage() {
     <section id="aigc-outputs-panel" role="tabpanel" aria-labelledby={`aigc-outputs-panel-${kind}`} tabIndex={0}>
       {error ? <p className="configuration-inline-error" role="alert">{error}</p>
         : visibleResult?.items.length ? <div className="aigc-output-grid">
-          {visibleResult.items.map((item) => <OutputCard key={`${item.taskId}-${item.id}`} item={item} onPreview={() => setPreview(item)} />)}
+          {visibleResult.items.map((item, index) => <OutputCard key={`${item.taskId}-${item.id}`} item={item} onPreview={() => setPreviewIndex(index)} />)}
         </div>
         : visibleResult ? <div className="aigc-output-empty"><ImageIcon size={30} aria-hidden="true" /><strong>暂无{OUTPUT_KINDS.find((item) => item.kind === kind)?.label}产物</strong></div>
         : <p className="aigc-output-loading" role="status">正在加载产物…</p>}
       {result?.kind === kind && result.data.totalPages > 1 ? <Pagination label="产物分页" page={visibleResult?.page ?? page} total={result.data.totalPages} itemCount={result.data.total} onChange={setPage} /> : null}
     </section>
 
-    {preview ? <OutputPreview item={preview} onClose={() => setPreview(undefined)} /> : null}
+    {preview && visibleResult && previewIndex !== undefined && <OutputPreview
+      item={preview} index={previewIndex} count={visibleResult.items.length}
+      onChange={setPreviewIndex} onClose={() => setPreviewIndex(undefined)} />}
   </main>;
 }
 
@@ -102,11 +106,19 @@ function OutputCard({ item, onPreview }: { item: AigcOutputItem; onPreview: () =
   </article>;
 }
 
-function OutputPreview({ item, onClose }: { item: AigcOutputItem; onClose: () => void }) {
+function OutputPreview({ item, index, count, onChange, onClose }: {
+  item: AigcOutputItem;
+  index: number;
+  count: number;
+  onChange: (index: number) => void;
+  onClose: () => void;
+}) {
   const source = aigcTaskAssetUrl(item.taskId, item.id);
-  return <Dialog className="aigc-media-preview-dialog" title={`${item.name} 预览`} closeLabel="关闭产物预览" onClose={onClose}>
+  return <Dialog className="aigc-media-preview-dialog" title={`${item.name} 预览`} closeLabel="关闭产物预览" onClose={onClose}
+    headerActions={item.kind === "image" && count > 1
+      ? <ImagePager index={index} count={count} onChange={onChange} /> : undefined}>
     <div className="media-lightbox__stage">
-      {item.kind === "image" ? <img src={source} alt={item.name} /> : null}
+      {item.kind === "image" ? <img key={source} src={source} alt={item.name} /> : null}
       {item.kind === "video" ? <video src={source} controls autoPlay /> : null}
       {item.kind === "audio" ? <div className="aigc-output-audio-preview"><FileAudio size={48} aria-hidden="true" /><strong>{item.name}</strong><audio src={source} controls autoPlay /></div> : null}
       {item.kind === "other" ? <div className="aigc-output-audio-preview"><File size={48} aria-hidden="true" /><strong>{item.name}</strong><a href={aigcTaskAssetUrl(item.taskId, item.id, true)} download={item.name}>下载文件</a></div> : null}

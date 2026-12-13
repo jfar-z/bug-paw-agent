@@ -176,3 +176,25 @@
 @media (max-width: 420px) {
   .aigc-output-grid { grid-template-columns: 1fr; }
 }
+
+/* 文件名留给标题，图片切换与关闭始终保持同一位置。 */
+.aigc-assets-page .bp-dialog__actions,
+.aigc-assets-page .image-pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.aigc-assets-page .bp-dialog__title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 520px) {
+  .aigc-assets-page .bp-dialog__header:has(.image-pager) { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .aigc-assets-page .bp-dialog__actions { justify-content: space-between; }
+}

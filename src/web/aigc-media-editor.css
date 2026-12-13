@@ -460,14 +460,20 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* 分类和分页固定在抽屉两端，只滚动中间的素材列表。 */
 .aigc-media-editor-library .bp-dialog__body {
-  align-content: start;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
   max-height: none;
+  gap: 12px;
 }
+
+#editor-library-panel { overflow: auto; }
+.aigc-media-editor-library .bp-pagination { justify-content: center; }
 
 .aigc-media-editor-library__items {
   display: grid;
-  margin-top: 14px;
   gap: 9px;
 }
 
@@ -481,9 +487,15 @@
   border-radius: 6px;
   color: var(--text-secondary);
   background: var(--panel);
+  height: auto;
+  justify-items: stretch;
+  text-align: left;
+}
+
+.aigc-media-editor-library__items .bp-button__content {
+  display: grid;
   gap: 9px;
   grid-template-columns: 58px minmax(0, 1fr) auto;
-  text-align: left;
 }
 
 .aigc-media-editor-library__items img,
@@ -494,7 +506,7 @@
   object-fit: cover;
 }
 
-.aigc-media-editor-library__items > button > span {
+.aigc-media-editor-library__items .bp-button__content > span {
   display: grid;
   min-width: 0;
   gap: 3px;
@@ -509,11 +521,11 @@
 
 .aigc-media-editor-library__items strong {
   color: var(--text-primary);
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .aigc-media-editor-library__items small {
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .aigc-media-editor-library__empty {

@@ -1,4 +1,4 @@
-import { Button, IconButton, TextField } from "../ui/controls";
+import { Button, IconButton, SearchField, TextField } from "../ui/controls";
 import { Radio } from "../ui/choice";
 import { Eye } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -13,6 +13,15 @@ import { MediaPreview } from "./media-library-preview";
 import { MediaThumbnail } from "./media-thumbnail";
 import "../configuration-dialog.css";
 import "./media-library-action-dialogs.css";
+
+function useLibraryChoice() {
+  const { catalog, retry } = useMediaLibraries();
+  // 只有一个库时直接展示或预填，文件选择和保存仍由用户明确确认。
+  const [chosenLibrary, setLibraryId] = useState("");
+  const libraryId = chosenLibrary || (catalog.status === "ready" && catalog.items.length === 1
+    ? catalog.items[0].id : "");
+  return { catalog, retry, libraryId, setLibraryId };
+}
 
 function LibraryChoice({ catalog, retry, libraryId, disabled, onChange }: ReturnType<typeof useMediaLibraries> & {
   libraryId: string;
@@ -47,15 +56,18 @@ export function PickMediaDialog({ label, category, onClose, onSelect }: {
   onSelect: (file: MediaFile) => void;
 }) {
   const { runApiTask } = useApiTask();
-  const libraries = useMediaLibraries();
-  const [libraryId, setLibraryId] = useState("");
+  const libraries = useLibraryChoice();
+  const { libraryId, setLibraryId } = libraries;
   const [fileId, setFileId] = useState("");
   const [preview, setPreview] = useState<MediaFile>();
   const previewButton = useRef<HTMLButtonElement>(null);
   const fileGroup = useId();
   const [files, setFiles] = useState<Catalog<MediaFile>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const selected = files.status === "ready" ? files.items.find((file) => file.id === fileId) : undefined;
+  const [query, setQuery] = useState("");
+  const keyword = query.trim().toLowerCase();
+  const matches = files.status === "ready" ? files.items.filter((file) => file.name.toLowerCase().includes(keyword)) : [];
+  const selected = matches.find((file) => file.id === fileId);
   useEffect(() => {
     if (!libraryId) return;
     const controller = new AbortController();
@@ -78,8 +90,10 @@ export function PickMediaDialog({ label, category, onClose, onSelect }: {
       <Button type="button" className="configuration-secondary-action" onClick={onClose}>取消</Button>
       <Button variant="primary" type="button" className="configuration-primary-action" disabled={!selected} onClick={() => selected && onSelect(selected)}>使用此文件</Button>
     </>}>
-      <LibraryChoice {...libraries} libraryId={libraryId} onChange={(id) => {
+      <LibraryChoice {...libraries} onChange={(id) => {
+        if (id === libraryId) return;
         setLibraryId(id);
+        setQuery("");
         setFileId("");
         setFiles({ status: "loading" });
       }} />
@@ -91,7 +105,12 @@ export function PickMediaDialog({ label, category, onClose, onSelect }: {
         : files.items.length === 0 ? <p>当前库没有匹配的文件。</p>
         : <fieldset className="media-picker-files">
           <legend>库内文件</legend>
-          {files.items.map((file) => <div className="media-picker-file" key={file.id}>
+          <SearchField label="搜索库内文件" placeholder="搜索文件名" value={query} onChange={(value) => {
+            setQuery(value);
+            setFileId("");
+          }} />
+          {!matches.length && <p role="status">没有匹配的文件。</p>}
+          {matches.map((file) => <div className="media-picker-file" key={file.id}>
             <label>
               <Radio name={fileGroup} checked={fileId === file.id} onChange={() => setFileId(file.id)} />
               <MediaThumbnail file={file} iconSize={20} />
@@ -110,12 +129,12 @@ export function PickMediaDialog({ label, category, onClose, onSelect }: {
 
 export function SaveMediaDialog({ target, onClose }: { target: SaveTarget; onClose: () => void }) {
   const { runApiTask } = useApiTask();
-  const libraries = useMediaLibraries();
+  const libraries = useLibraryChoice();
   const formId = useId();
   const extensionIndex = target.name.lastIndexOf(".");
   const extension = extensionIndex > 0 ? target.name.slice(extensionIndex) : "";
   const [name, setName] = useState(extensionIndex > 0 ? target.name.slice(0, extensionIndex) : target.name);
-  const [libraryId, setLibraryId] = useState("");
+  const { libraryId, setLibraryId } = libraries;
   const [conflict, setConflict] = useState("");
   const [saved, setSaved] = useState<MediaFile>();
   const [busy, setBusy] = useState(false);
@@ -144,7 +163,7 @@ export function SaveMediaDialog({ target, onClose }: { target: SaveTarget; onClo
           disabled={busy || !online || !library || !name.trim()}>{busy ? "正在保存…" : "保存"}</Button>}
     </>}>
     {!saved && <form id={formId} className="media-action-dialog__body" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <LibraryChoice {...libraries} libraryId={libraryId} disabled={busy} onChange={(id) => { setLibraryId(id); setConflict(""); }} />
+      <LibraryChoice {...libraries} disabled={busy} onChange={(id) => { setLibraryId(id); setConflict(""); }} />
       <label>文件名<TextField value={name} disabled={busy} onChange={(event) => { setName(event.target.value); setConflict(""); }} /></label>
       {extension && <small>保留扩展名 {extension}</small>}
       {conflict && <p role="alert">{conflict}，请改名或换库。</p>}

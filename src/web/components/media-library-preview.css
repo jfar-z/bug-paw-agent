@@ -66,3 +66,16 @@
   .media-library-preview h2 { -webkit-line-clamp: 1; }
   .media-library-preview > header p { display: none; }
 }
+
+.media-library-preview .image-pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .media-library-preview .image-pager { order: 1; }
+  .media-library-preview .media-library-zoom { flex: 1 0 100%; justify-content: center; }
+  .media-library-preview .bp-dialog__footer > button { order: 2; }
+}

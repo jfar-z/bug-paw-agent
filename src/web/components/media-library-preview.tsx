@@ -6,26 +6,29 @@ import { api } from "../api";
 import { toUnexpectedErrorNotice } from "../api-error-policy";
 import { useErrorToast } from "../error-toast-provider";
 import { MOBILE_BACK_REQUEST_EVENT } from "../use-mobile-back-navigation";
+import { ImagePager, type ImagePagerProps } from "./image-pager";
 import { ConfigurationEditorDialog } from "./configuration/configuration-editor-dialog";
 import "./media-library-preview.css";
 
 /** 原件仅在弹层打开时请求，卸载播放器即停止播放。 */
-export function MediaPreview({ file, onClose, returnFocusSelector }: {
+export function MediaPreview({ file, onClose, pager, returnFocusSelector }: {
   file: MediaFile;
   onClose: () => void;
+  pager?: ImagePagerProps;
   returnFocusSelector?: string;
 }) {
-  return <AssetPreview name={file.name} category={file.category}
+  return <AssetPreview pager={pager} name={file.name} category={file.category}
     source={api.mediaFileUrl(file.libraryId, file.id, "content")}
     returnFocusSelector={returnFocusSelector} onClose={onClose} />;
 }
 
 /** 媒体库和工作流共用预览交互，原件地址由各自的认证接口提供。 */
-export function AssetPreview({ name, category, source, onClose, returnFocusSelector }: {
+export function AssetPreview({ name, category, source, onClose, pager, returnFocusSelector }: {
   name: string;
   category: MediaFile["category"];
   source: string;
   onClose: () => void;
+  pager?: ImagePagerProps;
   returnFocusSelector?: string;
 }) {
   const toast = useErrorToast();
@@ -66,6 +69,13 @@ export function AssetPreview({ name, category, source, onClose, returnFocusSelec
   return <ConfigurationEditorDialog variant="confirmation" className="media-library-preview" title={name}
     description="媒体预览" busy={false} onClose={onClose} returnFocusSelector={returnFocusSelector}
     footer={<>
+      {pager && pager.index >= 0 && <ImagePager {...pager} onChange={(index) => {
+        // 只更换图片，保留对话框和翻页按钮的焦点。
+        setZoom(1);
+        setState("loading");
+        setNatural({ width: 0, height: 0 });
+        pager.onChange(index);
+      }} />}
       {!playable && <div className="media-library-zoom" role="group" aria-label="图片缩放">
           <IconButton label="缩小图片" disabled={zoom === 1 || state !== "ready"}
             onClick={() => setZoom(zoom - 1)}><Minus /></IconButton>
@@ -81,7 +91,7 @@ export function AssetPreview({ name, category, source, onClose, returnFocusSelec
       role="region" aria-label="媒体内容">
       {state === "loading" && <p role="status">正在读取媒体…</p>}
       {state === "error" ? <p role="alert">无法{playable ? "读取或播放" : "读取"}“{name}”。</p> : category === "image" ? (
-        <img src={source} alt={name} className={state === "ready" ? "is-loaded" : undefined}
+        <img key={source} src={source} alt={name} className={state === "ready" ? "is-loaded" : undefined}
           style={natural.width && viewport.width ? { width: natural.width * ratio, height: natural.height * ratio } : undefined}
           onLoad={(event) => {
             const { naturalWidth, naturalHeight } = event.currentTarget;

@@ -30,7 +30,7 @@
   border: 0;
 }
 
-.media-picker-files legend { padding: 0; }
+.media-picker-files legend { padding: 0; margin-bottom: 6px; }
 
 .media-picker-file {
   display: flex;
