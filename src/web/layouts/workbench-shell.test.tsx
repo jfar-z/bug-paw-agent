@@ -23,6 +23,31 @@ describe("工作台快速跳转", () => {
     expect(screen.getByRole("button", { name: "工作流" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("连续筛选保留按钮节点、重置滚动，键盘跳过隐藏的结果", () => {
+    const navigate = vi.fn();
+    render(<WorkbenchShell route={{ page: "chat" }} theme="light" onNavigate={navigate}
+      onThemeChange={vi.fn()} onLogout={vi.fn()}><div /></WorkbenchShell>);
+    fireEvent.click(screen.getByRole("button", { name: "快速跳转" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const search = dialog.getByRole("textbox");
+    const providers = dialog.getByRole("button", { name: /模型与凭证/ });
+    const results = providers.closest(".quick-navigation__results")!;
+    results.scrollTop = 200;
+    fireEvent.change(search, { target: { value: "不存在的分类" } });
+    expect(results.scrollTop).toBe(0);
+    expect(providers).not.toBeVisible();
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.change(search, { target: { value: "模型" } });
+    expect(dialog.getByRole("button", { name: /模型与凭证/ })).toBe(providers);
+    fireEvent.keyDown(search, { key: "ArrowUp" });
+    expect(providers).toHaveFocus();
+    fireEvent.keyDown(providers, { key: "ArrowDown" });
+    expect(search).toHaveFocus();
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(navigate).toHaveBeenCalledWith({ page: "providers" });
+  });
+
   it("从 AIGC 详情打开，支持无匹配、方向键和配置跳转", () => {
     const navigate = vi.fn();
     render(<WorkbenchShell route={{ page: "aigc-task-detail", taskId: "sample" }} theme="dark"

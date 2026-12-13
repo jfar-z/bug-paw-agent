@@ -1,5 +1,5 @@
 import { Search, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { configurationGroups } from "../configuration-navigation";
 import type { AppRoute } from "../router";
@@ -22,7 +22,6 @@ interface QuickNavigationProps {
 /** 跳转只索引现有页面，不读取会话、凭证或工作区文件。 */
 export function QuickNavigation({ primary, onNavigate }: QuickNavigationProps) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
@@ -36,7 +35,6 @@ export function QuickNavigation({ primary, onNavigate }: QuickNavigationProps) {
   }, []);
 
   function close() {
-    setQuery("");
     setOpen(false);
   }
 
@@ -50,43 +48,64 @@ export function QuickNavigation({ primary, onNavigate }: QuickNavigationProps) {
     aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" onClick={() => setOpen(true)}><Search /></IconButton>;
   if (!open) return trigger;
 
-  const terms = query.toLowerCase().trim().split(/\s+/);
-  const results = [
+  const destinations = [
     ...primary.map(item => ({ ...item, group: "工作台" })),
     ...aigcItems.slice(1).map(({ page, label, icon }) => ({ group: "AIGC", route: { page }, label, icon })),
     ...workflowItems.slice(1).map(({ page, label, icon }) => ({ group: "工作流", route: { page }, label, icon })),
     ...configurationGroups.flatMap(group => group.entries.map(entry => ({
       group: "配置中心", label: entry.title, icon: entry.icon, route: entry.route,
     }))),
-  ].filter(item => terms.every(term => [item.label, item.group, item.route.page].join(" ").toLowerCase().includes(term)));
+  ];
 
   // 移出移动端抽屉，避免隐藏的导航和局部反色令牌影响原生模态框。
   return <>{trigger}{createPortal(
     <Dialog title="快速跳转" className="quick-navigation" onClose={close}>
-      <div onKeyDown={event => {
-        if (event.nativeEvent.isComposing) return;
-        const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button")];
-        const index = controls.indexOf(document.activeElement as HTMLElement);
-        if (event.key === "Enter" && index === 0 && results[0]) {
-          event.preventDefault();
-          go(results[0].route);
-        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          event.preventDefault();
-          const step = event.key === "ArrowDown" ? 1 : -1;
-          controls[(index + step + controls.length) % controls.length].focus();
-        }
-      }}>
-        <TextField data-initial-focus aria-label="搜索工作台页面" value={query} placeholder="输入页面名称，回车打开首项"
-          onChange={event => setQuery(event.target.value)} />
-        <div className="quick-navigation__results" key={query}>
-          {results.map(({ label, icon: Icon, route, group }) => (
-            <Button variant="ghost" key={route.page} onClick={() => go(route)}>
-              <Icon aria-hidden="true" />{label}<small>{group}</small>
-            </Button>
-          ))}
-          {!results.length && <p role="status">没有匹配的页面</p>}
-        </div>
-      </div>
+      <NavigationSearch items={destinations.map(({ label, icon: Icon, route, group }) => ({
+        page: route.page,
+        search: [label, group, route.page].join(" ").toLowerCase(),
+        button: <Button variant="ghost" onClick={() => go(route)}>
+          <Icon aria-hidden="true" />{label}<small>{group}</small>
+        </Button>,
+      }))} />
     </Dialog>, document.body,
   )}</>;
+}
+
+/** 输入时只更新匹配项的可见性，复用打开弹窗时生成的按钮和图标。 */
+function NavigationSearch({ items }: {
+  items: { page: string; search: string; button: ReactNode }[];
+}) {
+  const [query, setQuery] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const matches = items.map(item => terms.every(term => item.search.includes(term)));
+
+  return (
+    <div onKeyDown={event => {
+      if (event.nativeEvent.isComposing || !["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+      // 隐藏的结果仍驻留在列表中，键盘操作只遍历当前可见项。
+      const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, div:not([hidden]) > button")];
+      const index = controls.indexOf(document.activeElement as HTMLElement);
+      if (event.key === "Enter") {
+        if (index === 0) {
+          event.preventDefault();
+          controls[1]?.click();
+        }
+        return;
+      }
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      controls[(index + step + controls.length) % controls.length].focus();
+    }}>
+      <TextField data-initial-focus aria-label="搜索工作台页面" value={query} placeholder="输入页面名称，回车打开首项"
+        onChange={event => {
+          setQuery(event.target.value);
+          if (list.current) list.current.scrollTop = 0;
+        }} />
+      <div className="quick-navigation__results" ref={list}>
+        {items.map((item, index) => <div key={item.page} hidden={!matches[index]}>{item.button}</div>)}
+        {!matches.includes(true) && <p role="status">没有匹配的页面</p>}
+      </div>
+    </div>
+  );
 }

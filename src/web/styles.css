@@ -2031,6 +2031,13 @@ a[href].is-pressing,
 /* 搜索保留在结果列表上方，键盘切换条目时仅滚动结果区。 */
 .bp-dialog.quick-navigation {
   width: 540px;
+  /* 结果减少时仅收起底部，避免居中布局带动输入框反复移动。 */
+  margin-block-start: max(7.5dvh, calc(50dvh - min(21dvh, 190px) - 88px));
+}
+
+/* 高频筛选时不重新模糊整张工作台，保留公共遮罩色。 */
+.bp-dialog.quick-navigation::backdrop {
+  backdrop-filter: none;
 }
 
 .quick-navigation .bp-dialog__body {
@@ -2047,6 +2054,7 @@ a[href].is-pressing,
 }
 
 .quick-navigation__results .bp-button {
+  width: 100%;
   min-height: 44px;
 }
 
