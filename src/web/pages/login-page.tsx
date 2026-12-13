@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, HardDrive, LockKeyhole, Wifi, Wrench } from "lucide-react";
+import { ArrowRight, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { LoginResponse } from "../../shared/security-contracts";
 import { useOnlineStatus } from "../use-online-status";
@@ -77,22 +77,13 @@ export function LoginPage({ onLogin, onVerify }: LoginPageProps) {
     <main className="login-page">
       <section className="login-brand-panel" aria-labelledby="login-brand-title">
         <div className="login-brand-top">
-          <div>
-            <ProductMark />
-            <span className="brand-subtitle">YOUR AI AGENT · BUILT FOR DEVELOPERS</span>
-          </div>
-          <span className="private-state"><i aria-hidden="true" /> private by default</span>
+          <ProductMark />
+          <span className="private-state"><i aria-hidden="true" /> 私有部署</span>
         </div>
 
         <div className="hero-copy">
-          <span className="hero-kicker">Built for developers</span>
           <h1 id="login-brand-title">让聪明的爪印，<br />留在你的代码里。</h1>
-          <p>一个理解上下文、会使用工具，也能持续积累知识的本地 Agent 工作台。</p>
-          <div className="hero-points" aria-label="产品特性">
-            <span><HardDrive size={16} aria-hidden="true" /><strong>本地优先</strong></span>
-            <span><Wrench size={16} aria-hidden="true" /><strong>工具原生</strong></span>
-            <span><BookOpen size={16} aria-hidden="true" /><strong>知识增强</strong></span>
-          </div>
+          <p>在自己的工作台里，和 Agent 一起写代码、调用工具、整理知识。</p>
         </div>
 
         <img
@@ -102,7 +93,6 @@ export function LoginPage({ onLogin, onVerify }: LoginPageProps) {
         />
 
         <div className="login-brand-bottom">
-          <span>BugPaw v0.1</span>
           <span>Made with a cat named BUG.</span>
         </div>
       </section>
@@ -110,14 +100,13 @@ export function LoginPage({ onLogin, onVerify }: LoginPageProps) {
       <section className="login-form-panel" aria-labelledby="login-title">
         <div className="login-form-wrap">
           <div className="mobile-brand">
-            <ProductMark compact />
-            <span className="brand-subtitle">YOUR AI AGENT · BUILT FOR DEVELOPERS</span>
+            <ProductMark />
           </div>
 
           <div className="login-heading">
-            <span>Welcome back</span>
+            <img className="login-cat" src="/brand/bugpaw/bugpaw-mascot.png" alt="" />
             <h2 id="login-title">{challenge ? (recovery ? "使用恢复码登录" : "验证你的身份") : "回到你的工作区"}</h2>
-            <p className="login-intro">{challenge ? "访问密码已验证，请完成第二步验证。" : "输入访问密码，继续和 BugPaw 一起工作。"}</p>
+            <p className="login-intro">{challenge ? "访问密码已验证，请完成第二步验证。" : "输入访问密码，继续上次的工作。"}</p>
           </div>
 
           {!online ? <p role="status">当前离线，连接服务后才能登录。</p> : null}
@@ -158,7 +147,7 @@ export function LoginPage({ onLogin, onVerify }: LoginPageProps) {
 
           <div className="login-security" id="login-security">
             <LockKeyhole size={17} aria-hidden="true" />
-            <span><strong><Wifi size={13} aria-hidden="true" />连接到本地服务</strong>访问凭据不会离开当前部署环境。</span>
+            <span>访问凭据仅用于当前部署环境。</span>
           </div>
         </div>
 

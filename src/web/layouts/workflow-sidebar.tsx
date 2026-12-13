@@ -3,6 +3,16 @@ import { IconButton } from "../ui/controls";
 import { SecondarySidebarHeader } from "../ui/sidebar-header";
 import type { AppRoute } from "../router";
 
+/** 快速跳转复用工作流二级目录。 */
+export const workflowItems = [
+  { page: "workflows", label: "工作流列表", icon: Workflow },
+  { page: "workflow-run", label: "运行工作流", icon: Play },
+  { page: "workflow-templates", label: "运行模板", icon: Copy },
+  { page: "workflow-history", label: "运行记录", icon: History },
+  { page: "workflow-semaphores", label: "信号量管理", icon: SlidersHorizontal },
+  { page: "workflow-files", label: "工作流文件管理", icon: FolderOpen },
+] as const;
+
 /** 复用现有二级导航容器，保证三主题、宽度和移动抽屉行为一致。 */
 export function WorkflowSidebar({
   route,
@@ -15,29 +25,7 @@ export function WorkflowSidebar({
   onClose: () => void;
   onNavigate: (route: AppRoute) => boolean | void;
 }) {
-  const items = [
-    {
-      page: "workflows" as const,
-      label: "工作流列表",
-      icon: Workflow,
-      active: route.page === "workflows" || route.page === "workflow-editor",
-    },
-    {
-      page: "workflow-run" as const,
-      label: "运行工作流",
-      icon: Play,
-      active: route.page === "workflow-run",
-    },
-    { page: "workflow-templates" as const, label: "运行模板", icon: Copy, active: route.page === "workflow-templates" },
-    {
-      page: "workflow-history" as const,
-      label: "运行记录",
-      icon: History,
-      active: route.page === "workflow-history",
-    },
-    {page: "workflow-semaphores" as const, label: "信号量管理", icon: SlidersHorizontal, active: route.page === "workflow-semaphores"},
-    {page: "workflow-files" as const, label: "工作流文件管理", icon: FolderOpen, active: route.page === "workflow-files"},
-  ];
+  const current = route.page === "workflow-editor" ? "workflows" : route.page;
   return (
     <aside className={`aigc-workbench-sidebar${open ? " is-open" : ""}`}>
       <SecondarySidebarHeader
@@ -55,12 +43,12 @@ export function WorkflowSidebar({
       />
       <nav className="aigc-workbench-nav" aria-label="工作流导航">
         <p>编排与执行</p>
-        {items.map(({ page, label, icon: Icon, active }) => (
+        {workflowItems.map(({ page, label, icon: Icon }) => (
           <button
             type="button"
             key={page}
-            className={active ? "is-active" : undefined}
-            aria-current={active ? "page" : undefined}
+            className={current === page ? "is-active" : undefined}
+            aria-current={current === page ? "page" : undefined}
             onClick={() => { if (onNavigate({ page }) !== false) onClose(); }}
           >
             <Icon size={17} aria-hidden="true" />

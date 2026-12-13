@@ -12,7 +12,8 @@
   box-shadow: var(--shadow-float);
 }
 .bp-dialog::backdrop {
-  background: color-mix(in srgb, var(--backdrop) 74%, transparent);
+  background: color-mix(in srgb, var(--deep-brown) 35%, transparent);
+  backdrop-filter: blur(4px);
 }
 .bp-dialog__header { display:flex; align-items:center; justify-content:space-between; gap:var(--bp-space-2); margin-bottom:var(--bp-space-4); }
 .bp-dialog--drawer[data-side="right"] { margin:0 0 0 auto; }

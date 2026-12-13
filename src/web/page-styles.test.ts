@@ -135,3 +135,15 @@ it("页签和继承开关的样式跟随各自组件加载", async () => {
   expect(field).toContain('from "./choice"');
   expect(controls).not.toContain('from "./choice"');
 });
+
+/** 深色侧栏必须局部换色，弹窗和页面内容保留各自的前景。 */
+it("三套主题都有主操作前景，BUG 导航与新对话保留独立对比色", async () => {
+  const theme = await readFile("src/web/bugpaw-theme.css", "utf8");
+  for (const skin of ["light", "dark", "bug"]) {
+    const block = theme.split(`:root[data-theme="${skin}"] {`)[1].split("}")[0];
+    expect(block).toContain("--primary-text:");
+    expect(block).toContain("--primary-bg:");
+  }
+  expect(theme).toMatch(/\.chat-sidebar \.new-chat-button\s*\{[^}]*color: var\(--rail\);[^}]*background: var\(--nav-accent\)/);
+  expect(theme).toContain("--text-tertiary: var(--nav-label)");
+});

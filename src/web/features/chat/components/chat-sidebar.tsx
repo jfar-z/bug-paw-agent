@@ -115,7 +115,7 @@ export function ChatSidebar(props: ChatSidebarProps) {
       <nav className={`session-nav${props.scrolling ? " is-scrolling" : ""}${pullDistance > 0 ? " is-pulling" : ""}`} style={{ touchAction: "pan-y" }} aria-label="会话历史" onScroll={props.onScroll} onTouchStart={startPullToRefresh} onTouchMove={trackPullToRefresh} onTouchEnd={finishPullToRefresh} onTouchCancel={finishPullToRefresh}>
         {pullDistance > 0 ? <div className="session-refresh-hint" aria-live="polite" style={{ height: pullDistance }}><RefreshCw size={14} aria-hidden="true" className={refreshReady ? "is-ready" : undefined} /><span>{refreshReady ? "松开刷新" : "下拉刷新"}</span></div> : null}
         {sessionGroups.map((group, index) => <section className="session-group" role="group" aria-label={group.ariaLabel} key={group.ariaLabel} style={index > 0 ? { marginTop: 16 } : undefined}>
-          <p style={sessionGroupLabelStyle}>{group.label === "置顶" ? <Pin size={11} aria-hidden="true" /> : null}{group.label}</p>
+          {group.sessions.length > 0 && <p style={sessionGroupLabelStyle}>{group.label === "置顶" ? <Pin size={11} aria-hidden="true" /> : null}{group.label}</p>}
         {group.sessions.map((item) => {
           const title = item.name || item.firstMessage || "新对话";
           const selectionDisabled = isOpeningSession || (props.streaming && item.id === props.activeSessionId);
@@ -138,6 +138,7 @@ export function ChatSidebar(props: ChatSidebarProps) {
             </label> : <><button
               type="button"
               className="session-row__open"
+              aria-current={item.id === props.activeSessionId ? "page" : undefined}
               disabled={isOpeningSession}
               aria-busy={item.id === props.openingSessionId || undefined}
               onPointerDown={(event) => props.onPointerDown(item.id, event)}

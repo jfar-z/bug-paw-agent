@@ -231,6 +231,7 @@ export function LiveChatPage({ theme, userIdentity }: LiveChatPageProps) {
   const [mediaSummaries, setMediaSummaries] = useState<Record<string, WorkspaceFileSummary>>({});
   const [previewImage, setPreviewImage] = useState<WorkspaceFileSummary>();
   const [previewFilePath, setPreviewFilePath] = useState<string>();
+  const composerInput = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
   /** 正在编辑的历史用户消息；仅在实际发送时用于创建 Pi 分支。 */
   const [editingEntryId, setEditingEntryId] = useState<string>();
@@ -1884,6 +1885,11 @@ export function LiveChatPage({ theme, userIdentity }: LiveChatPageProps) {
           onResolved={registerMediaSummary}
           onPreview={openImagePreview}
           onWorkspaceLink={activateDataFileLink}
+          onStartDraft={activeAgent && !draft && !pendingQuestion && !streaming && !editingEntryId ? (prompt) => {
+            // 在用户点击事件内聚焦，保留手机键盘唤起能力。
+            setDraft(prompt);
+            composerInput.current?.focus();
+          } : undefined}
           onCreateAgent={() => navigateTo({ page: "agents", onboarding: "create" })}
           onToggleSpeech={toggleSpeech}
           editingEntryId={editingEntryId}
@@ -1907,6 +1913,7 @@ export function LiveChatPage({ theme, userIdentity }: LiveChatPageProps) {
               onClick={() => questionDraft.setCollapsed(false)}
             >继续回答 · {questionDraft.answeredCount}/{pendingQuestion.questions.length}</Button> : null}
             <ReferenceComposer
+              inputRef={composerInput}
               value={draft}
               references={draftReferences}
               disabled={noAvailableAgent || isOpeningSession}
@@ -1937,7 +1944,7 @@ export function LiveChatPage({ theme, userIdentity }: LiveChatPageProps) {
                   onTranscript={(transcript) => setDraft((current) => appendSpeechTranscript(current, transcript))}
                   onError={setError}
                 />
-                <button type="button" disabled={isOpeningSession || (!streaming && (runtimeChanging || !selectedAgentId || !selectedModel))} className={streaming ? "send-button is-running" : "send-button"} aria-label={streaming ? "停止生成" : editingEntryId ? "创建分支并发送" : "发送消息"} title={streaming ? "停止生成" : editingEntryId ? "创建分支并发送" : "发送消息"} onClick={() => void (streaming ? abort() : send())}>{streaming ? <CircleStop size={18} /> : <Send size={18} />}</button>
+                <Button variant="primary" disabled={isOpeningSession || (!streaming && (runtimeChanging || !selectedAgentId || !selectedModel))} className={streaming ? "send-button is-running" : "send-button"} aria-label={streaming ? "停止生成" : editingEntryId ? "创建分支并发送" : "发送消息"} title={streaming ? "停止生成" : editingEntryId ? "创建分支并发送" : "发送消息"} onClick={() => void (streaming ? abort() : send())}>{streaming ? <CircleStop size={18} /> : <Send size={18} />}</Button>
               </div>}
             />
           </div>}

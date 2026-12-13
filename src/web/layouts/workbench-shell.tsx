@@ -1,3 +1,4 @@
+import { QuickNavigation } from "./quick-navigation";
 import { WorkflowSidebar } from "./workflow-sidebar";
 import { Workflow, CalendarClock, ChevronDown, Film, FolderOpen, GitFork, LibraryBig, LogOut, Menu, MessageSquare, Settings2, WandSparkles, X } from "lucide-react";
 import { createContext, type ReactNode, useContext, useCallback, useEffect, useRef, useState } from "react";
@@ -180,6 +181,7 @@ export function WorkbenchShell({
           ))}
         </nav>
         <div className="workbench-rail__actions">
+          <QuickNavigation primary={primaryNavigation} onNavigate={onNavigate} />
           <ThemeSwitcher value={theme} onChange={onThemeChange} compact />
           <a className="icon-button" href="https://github.com/jfar-z/bug-paw-agent" target="_blank" rel="noreferrer" aria-label="打开 BugPaw GitHub 仓库" title="GitHub">
             <GitFork size={18} aria-hidden="true" />

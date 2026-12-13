@@ -1,9 +1,23 @@
 import { Activity, Copy, Boxes, FolderOpen, GalleryHorizontalEnd, GitFork, LayoutDashboard, Scissors, WandSparkles, X } from "lucide-react";
+import { Fragment } from "react";
 import { IconButton } from "../ui/controls";
 import { SecondarySidebarHeader } from "../ui/sidebar-header";
 import type { AppRoute } from "../router";
 
 export const AIGC_NAVIGATION_TOGGLE_EVENT = "pi-agent:toggle-aigc-navigation";
+
+/** 快速跳转和侧栏使用相同的页面名与顺序。 */
+export const aigcItems = [
+  { page: "aigc-overview", label: "概览", icon: LayoutDashboard },
+  { page: "aigc-run", label: "创作与运行", icon: WandSparkles },
+  { page: "aigc-templates", label: "运行模板", icon: Copy },
+  { page: "aigc-interfaces", label: "接口", icon: Boxes },
+  { page: "aigc-tasks", label: "任务", icon: Activity },
+  { page: "aigc-outputs", label: "产物查看", icon: GalleryHorizontalEnd },
+  { page: "aigc-media-editor", label: "轻剪辑", icon: Scissors },
+  { page: "aigc-public-directory", label: "公开目录", icon: FolderOpen },
+  { page: "aigc-workflows", label: "ComfyUI 工作流", icon: GitFork },
+] as const;
 
 interface AigcWorkbenchSidebarProps {
   route: AppRoute;
@@ -20,10 +34,9 @@ export function AigcWorkbenchSidebar({ route, open, onClose, onNavigate }: AigcW
     if (onNavigate(nextRoute) !== false) onClose();
   };
 
-  const runActive = route.page === "aigc-run";
-  const interfaceActive = route.page === "aigc-interfaces" || route.page === "aigc-interface-detail";
-  const taskActive = route.page === "aigc-tasks" || route.page === "aigc-task-detail";
-  const workflowActive = route.page === "aigc-workflows" || route.page === "aigc-workflow-detail";
+  const current = route.page === "aigc-interface-detail" ? "aigc-interfaces"
+    : route.page === "aigc-task-detail" ? "aigc-tasks"
+    : route.page === "aigc-workflow-detail" ? "aigc-workflows" : route.page;
 
   return (
     <aside className={open ? "aigc-workbench-sidebar is-open" : "aigc-workbench-sidebar"}>
@@ -38,86 +51,16 @@ export function AigcWorkbenchSidebar({ route, open, onClose, onNavigate }: AigcW
 
       <nav className="aigc-workbench-nav" aria-label="AIGC 工作台导航">
         <p>工作台</p>
-        <button
-          type="button"
-          className={route.page === "aigc-overview" ? "is-active" : undefined}
-          aria-current={route.page === "aigc-overview" ? "page" : undefined}
-          onClick={() => go({ page: "aigc-overview" })}
-        >
-          <LayoutDashboard size={17} aria-hidden="true" />
-          <span>概览</span>
-        </button>
-        <button
-          type="button"
-          className={runActive ? "is-active" : undefined}
-          aria-current={runActive ? "page" : undefined}
-          onClick={() => go({ page: "aigc-run" })}
-        >
-          <WandSparkles size={17} aria-hidden="true" />
-          <span>创作与运行</span>
-        </button>
-        <button type="button"
-          className={route.page === "aigc-templates" ? "is-active" : undefined}
-          aria-current={route.page === "aigc-templates" ? "page" : undefined}
-          onClick={() => go({ page: "aigc-templates" })}>
-          <Copy size={17} aria-hidden="true" /><span>运行模板</span>
-        </button>
-        <button
-          type="button"
-          className={interfaceActive ? "is-active" : undefined}
-          aria-current={interfaceActive ? "page" : undefined}
-          onClick={() => go({ page: "aigc-interfaces" })}
-        >
-          <Boxes size={17} aria-hidden="true" />
-          <span>接口</span>
-        </button>
-        <button
-          type="button"
-          className={taskActive ? "is-active" : undefined}
-          aria-current={taskActive ? "page" : undefined}
-          onClick={() => go({ page: "aigc-tasks" })}
-        >
-          <Activity size={17} aria-hidden="true" />
-          <span>任务</span>
-        </button>
-        <button
-          type="button"
-          className={route.page === "aigc-outputs" ? "is-active" : undefined}
-          aria-current={route.page === "aigc-outputs" ? "page" : undefined}
-          onClick={() => go({ page: "aigc-outputs" })}
-        >
-          <GalleryHorizontalEnd size={17} aria-hidden="true" />
-          <span>产物查看</span>
-        </button>
-        <button
-          type="button"
-          className={route.page === "aigc-media-editor" ? "is-active" : undefined}
-          aria-current={route.page === "aigc-media-editor" ? "page" : undefined}
-          onClick={() => go({ page: "aigc-media-editor" })}
-        >
-          <Scissors size={17} aria-hidden="true" />
-          <span>轻剪辑</span>
-        </button>
-        <button
-          type="button"
-          className={route.page === "aigc-public-directory" ? "is-active" : undefined}
-          aria-current={route.page === "aigc-public-directory" ? "page" : undefined}
-          onClick={() => go({ page: "aigc-public-directory" })}
-        >
-          <FolderOpen size={17} aria-hidden="true" />
-          <span>公开目录</span>
-        </button>
-
-        <p>编排</p>
-        <button
-          type="button"
-          className={workflowActive ? "is-active" : undefined}
-          aria-current={workflowActive ? "page" : undefined}
-          onClick={() => go({ page: "aigc-workflows" })}
-        >
-          <GitFork size={17} aria-hidden="true" />
-          <span>ComfyUI 工作流</span>
-        </button>
+        {aigcItems.map(({ page, label, icon: Icon }) => (
+          <Fragment key={page}>
+            {page === "aigc-workflows" && <p>编排</p>}
+            <button type="button" className={current === page ? "is-active" : undefined}
+              aria-current={current === page ? "page" : undefined} onClick={() => go({ page })}>
+              <Icon size={17} aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          </Fragment>
+        ))}
       </nav>
 
       <footer className="aigc-workbench-sidebar__footer">

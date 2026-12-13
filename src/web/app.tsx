@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Button } from "./ui/controls";
 import { ArrowRight } from "lucide-react";
 import { api, ApiClientError, type SetupRequest } from "./api";
 import { toUnexpectedErrorNotice } from "./api-error-policy";
@@ -306,18 +307,15 @@ function isMobileEntryContext(): boolean {
 function MobileEntryGate({ onEnter }: { onEnter: () => void }) {
   return (
     <section className="mobile-entry-gate" role="dialog" aria-modal="true" aria-labelledby="mobile-entry-gate-title">
-      <div className="mobile-entry-gate__glow mobile-entry-gate__glow--top" aria-hidden="true" />
-      <div className="mobile-entry-gate__glow mobile-entry-gate__glow--bottom" aria-hidden="true" />
       <div className="mobile-entry-gate__card">
         <div className="mobile-entry-gate__mark"><img src="/brand/bugpaw/bugpaw-mascot.png" alt="BUG 猫咪像素吉祥物" /></div>
         <p className="mobile-entry-gate__eyebrow">BUGPAW / WORKBENCH</p>
         <h1 id="mobile-entry-gate-title">从这里继续工作</h1>
         <p className="mobile-entry-gate__description">轻触进入工作台，继续当前会话与任务。</p>
-        <button type="button" className="mobile-entry-gate__enter" onClick={onEnter} autoFocus>
+        <Button variant="primary" className="mobile-entry-gate__enter" onClick={onEnter} autoFocus>
           进入工作台
           <ArrowRight size={17} aria-hidden="true" />
-        </button>
-        <p className="mobile-entry-gate__note">已为顺畅的移动端返回体验做好准备</p>
+        </Button>
       </div>
     </section>
   );

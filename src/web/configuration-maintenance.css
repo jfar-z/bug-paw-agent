@@ -18,13 +18,33 @@
 .maintenance-summary{padding:16px;background:var(--surface-soft);border:1px solid var(--border);border-radius:8px;line-height:1.8}
 .maintenance-difference{display:grid;gap:8px;padding:16px 0;border-bottom:1px solid var(--border)}
 .maintenance-difference pre{font:12px/1.8 var(--font-mono);white-space:pre-wrap;margin:0}
-.configuration-overview-group{margin-top:28px}
-.configuration-overview-group .configuration-entry{width:100%;text-align:left}
+/* 配置入口保留真实摘要，窄列下允许长名称和错误详情换行。 */
+.configuration-overview-page .maintenance-row { margin-top: 12px; gap: 6px; }
+.configuration-overview-group { margin-top: 20px; }
+.configuration-overview-group h2 { font-size: 16px; }
 .configuration-overview-group .configuration-entry-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 0 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  padding: 6px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--bp-radius-panel);
+  background: var(--surface);
 }
+.configuration-overview-group .configuration-entry {
+  height: auto;
+  border: 0;
+  border-radius: var(--bp-radius-control);
+}
+.configuration-entry .bp-button__content {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  color: var(--fg);
+}
+.configuration-entry .bp-button__content > span { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.configuration-entry .bp-button__content > svg:last-child { width: 16px; color: var(--text-tertiary); }
 .maintenance-fieldset{border:0;min-width:0;margin:0;padding:0;display:grid;gap:16px}
 .maintenance-fieldset:disabled{opacity:.7}
 @media(max-width:760px){.maintenance-grid{grid-template-columns:1fr}.maintenance-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.maintenance-item-actions button{min-height:44px}.maintenance-row{align-items:flex-start}}

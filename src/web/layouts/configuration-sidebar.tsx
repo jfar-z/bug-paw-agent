@@ -1,15 +1,4 @@
-import {
-  ShieldCheck,
-  Activity,
-  Bot,
-  type LucideIcon,
-  Boxes,
-  History,
-  KeyRound,
-  LayoutDashboard,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { LayoutDashboard, X } from "lucide-react";
 import { IconButton } from "../ui/controls";
 import { SecondarySidebarHeader } from "../ui/sidebar-header";
 import { Fragment } from "react";
@@ -49,7 +38,7 @@ export function ConfigurationSidebar({ route, open, onClose, onNavigate }: Confi
         {configurationGroups.map((group, index) => <Fragment key={group.title}>
           {index > 0 ? <p>{group.title}</p> : null}
           {group.entries.map((entry) => {
-            const Icon = entry.icon ?? icons[entry.key];
+            const Icon = entry.icon;
             const active = entry.key === "agents" ? agentActive : route.page === entry.route.page;
             return <button key={entry.key} type="button" className={active ? "is-active" : undefined} aria-current={active ? "page" : undefined} onClick={() => go(entry.route)}><Icon size={17} aria-hidden="true" /><span>{entry.title}</span></button>;
           })}
@@ -59,6 +48,3 @@ export function ConfigurationSidebar({ route, open, onClose, onNavigate }: Confi
     </aside>
   );
 }
-
-/** 图标沿用既有配置侧栏体系，入口顺序由共享元数据决定。 */
-const icons: Record<string, LucideIcon> = { security: ShieldCheck, "pi-settings": SlidersHorizontal, resources: Boxes, providers: KeyRound, agents: Bot, "configuration-operations": History, diagnostics: Activity };

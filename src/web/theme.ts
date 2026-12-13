@@ -28,13 +28,13 @@ export function readThemePreference(): ThemePreference {
 export function applyTheme(preference: ThemePreference): ResolvedTheme {
   const resolved = resolveTheme(preference);
   document.documentElement.dataset.theme = resolved;
-  document.documentElement.style.colorScheme = resolved;
+  document.documentElement.style.colorScheme = resolved === "dark" ? "dark" : "light";
 
   const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const browserThemeColors: Record<ResolvedTheme, string> = {
-    dark: "#151517",
-    light: "#f3f2ee",
-    bug: "#e9dfd1",
+    dark: "#141a1b",
+    light: "#f7f9f9",
+    bug: "#faf6ed",
   };
   themeColor?.setAttribute("content", browserThemeColors[resolved]);
   return resolved;

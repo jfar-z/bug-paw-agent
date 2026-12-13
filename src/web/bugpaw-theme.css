@@ -1,4 +1,4 @@
-/* BugPaw 现行视觉覆盖层：保留业务结构，只统一主题令牌与品牌表达。 */
+/* 工作台主题。画布、控件与反色导航分别定义前景，避免跨背景复用文字色。 */
 :root {
   --eye: #7cc26b;
   --paw: #f5b4b6;
@@ -12,99 +12,99 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
   color: var(--text-primary);
   background: var(--canvas);
-  font-family: "Manrope Variable", Manrope, sans-serif;
+  font-family: "Manrope Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --eye: #a4c66d;
-  --canvas: #151517;
-  --panel: #1c1c1f;
-  --surface: #24252a;
-  --surface-soft: #2c2d32;
-  --surface-hover: #34353a;
-  --text-primary: #f4f1ec;
-  --text-secondary: #b7bac2;
-  --text-tertiary: #888d98;
-  --border: #383940;
-  --border-strong: #4a4d56;
-  --accent: #5f6d8a;
-  --accent-strong: #94a4c4;
+  --eye: #99dabe;
+  --canvas: #141a1b;
+  --panel: #192123;
+  --surface: #20292b;
+  --surface-soft: #283436;
+  --surface-hover: #303f41;
+  --text-primary: #f0f5f3;
+  --text-secondary: #b8c6c6;
+  --text-tertiary: #9fafaf;
+  --border: #344245;
+  --border-strong: #506164;
+  --accent: #83cdb7;
+  --accent-strong: #a2e6d1;
   --fg: var(--accent-strong);
-  --accent-soft: rgba(95, 109, 138, 0.18);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
   --ok: var(--eye);
   --halo: color-mix(in srgb, var(--eye) 18%, transparent);
-  --danger: #d77c78;
-  --focus: #a4c66d;
-  --primary-bg: #5f6d8a;
-  --primary-text: #f7f5f1;
-  --rail: #18191b;
-  --backdrop: #0f0f11;
-  --shadow-soft: 0 18px 50px rgba(0, 0, 0, 0.28);
+  --danger: #e98d88;
+  --focus: var(--eye);
+  --primary-bg: #344f49;
+  --primary-text: #d6fff0;
+  --rail: #111819;
+  --backdrop: #101617;
+  --shadow-soft: 0 8px 26px #0003;
   --shadow-float: 0 22px 70px rgba(0, 0, 0, 0.42);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --eye: #587b3e;
-  --canvas: #f3f2ee;
-  --panel: #faf9f6;
+  --eye: #347454;
+  --canvas: #f7f9f9;
+  --panel: #f0f4f4;
   --surface: #ffffff;
-  --surface-soft: #e9e8e3;
-  --surface-hover: #e1e2df;
-  --text-primary: #252b33;
-  --text-secondary: #626b76;
-  --text-tertiary: #64707b;
-  --border: #d6d5cf;
-  --border-strong: #c1c2bf;
-  --accent: #5f7088;
-  --accent-strong: #475970;
+  --surface-soft: #e8efee;
+  --surface-hover: #dee9e7;
+  --text-primary: #182828;
+  --text-secondary: #516563;
+  --text-tertiary: #586e6b;
+  --border: #dce5e3;
+  --border-strong: #b6c9c6;
+  --accent: #256d61;
+  --accent-strong: #13584e;
   --fg: var(--accent-strong);
-  --accent-soft: rgba(95, 112, 136, 0.12);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
   --ok: var(--eye);
   --halo: color-mix(in srgb, var(--eye) 16%, transparent);
-  --danger: #b45d5d;
-  --focus: #587b3e;
-  --primary-bg: #43536a;
+  --danger: #b04348;
+  --focus: var(--eye);
+  --primary-bg: #195e54;
   --primary-text: #ffffff;
-  --rail: #ecebe6;
-  --backdrop: #e4e3de;
-  --shadow-soft: 0 14px 36px rgba(50, 57, 66, 0.1);
+  --rail: #e6eeed;
+  --backdrop: #e9efef;
+  --shadow-soft: 0 2px 4px color-mix(in srgb, var(--deep-brown) 4%, transparent), 0 10px 28px color-mix(in srgb, var(--deep-brown) 6%, transparent);
   --shadow-float: 0 22px 58px rgba(50, 57, 66, 0.16);
 }
 
 :root[data-theme="bug"] {
   color-scheme: light;
-  --eye: #587b3e;
+  --eye: #527637;
   --paw: #bd686d;
-  --canvas: #e9dfd1;
-  --panel: #f5eee4;
-  --surface: #fffaf3;
-  --surface-soft: #ded0bc;
-  --surface-hover: #d4c2aa;
-  --text-primary: #30271f;
-  --text-secondary: #655545;
-  --text-tertiary: #705e4d;
-  --border: #c9b89f;
-  --border-strong: #9f876d;
-  --accent: #6e5948;
-  --accent-strong: #49392d;
+  --canvas: #faf6ed;
+  --panel: #f4eddf;
+  --surface: #fffdf7;
+  --surface-soft: #f0e7d7;
+  --surface-hover: #eae0ce;
+  --text-primary: #30241c;
+  --text-secondary: #695644;
+  --text-tertiary: #77624f;
+  --border: #e4d9c8;
+  --border-strong: #c6b49e;
+  --accent: #91522e;
+  --accent-strong: #683c21;
   --fg: var(--accent-strong);
-  --accent-soft: rgba(110, 89, 72, 0.14);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
   --ok: var(--eye);
   --halo: color-mix(in srgb, var(--eye) 16%, transparent);
-  --danger: #bd686d;
-  --focus: #587b3e;
-  --primary-bg: #34281f;
-  --primary-text: #fff8ee;
-  --rail: #34281f;
-  --backdrop: #d9cbb9;
+  --danger: #ab4346;
+  --focus: var(--eye);
+  --primary-bg: #483024;
+  --primary-text: #fff8eb;
+  --rail: #30231c;
+  --backdrop: #ece1cf;
   --scrollbar-track: var(--surface-soft);
   --scrollbar-thumb: #8a715b;
   --scrollbar-thumb-hover: var(--accent-strong);
-  --shadow-soft: 0 12px 30px rgba(73, 57, 45, 0.13);
+  --shadow-soft: 0 2px 4px color-mix(in srgb, var(--deep-brown) 4%, transparent), 0 10px 28px color-mix(in srgb, var(--deep-brown) 6%, transparent);
   --shadow-float: 0 20px 52px rgba(73, 57, 45, 0.2);
-  --shadow-pixel: 2px 2px 0 #49392d;
+  --shadow-pixel: 0 2px 0 #30231c;
 }
 
 /* 所有可滚动区域共享主题化细滚动条，避免页面出现浏览器默认外观。 */
@@ -196,8 +196,8 @@ textarea:focus-visible {
   width: 36px;
   height: 36px;
   flex: 0 0 36px;
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   object-fit: cover;
 }
 
@@ -358,7 +358,7 @@ textarea:focus-visible {
 .workbench-main-nav button.is-active {
   color: var(--text-primary);
   background: var(--surface-soft);
-  box-shadow: inset 3px 0 0 var(--eye);
+  box-shadow: none;
 }
 
 .workbench-mobile-header,
@@ -367,14 +367,6 @@ textarea:focus-visible {
   background: color-mix(in srgb, var(--panel) 94%, transparent);
 }
 
-/* 一级工作区标题统一使用留白充足的轻量面板，避免文字贴近边界。 */
-.workspace-resources-page__heading,
-.knowledge-base-workspace__heading {
-  padding: 18px 20px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
 
 .chat-sidebar,
 .configuration-sidebar,
@@ -428,7 +420,6 @@ textarea:focus-visible {
   background: var(--surface);
 }
 
-.message-row.is-user .message-content,
 .tool-card,
 .media-card,
 .agent-artifact,
@@ -479,161 +470,61 @@ textarea:focus-visible {
   gap: 12px;
 }
 
-.mobile-entry-gate__mark {
-  width: 52px;
-  height: 52px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  box-shadow: none;
-}
-
-.mobile-entry-gate__mark img {
-  width: 52px;
-  height: 52px;
-}
-
-/* BUG 主题以深棕侧栏承载品牌骨架，日常内容保持安静的奶油层级。 */
-:root[data-theme="bug"] .product-mark__image {
-  border: 2px solid var(--accent-strong);
-  border-radius: 7px;
-}
-
+/* 深棕侧栏的文字、操作和次级信息共用局部色板。弹窗挂载在侧栏内时仍使用正文色板。 */
 :root[data-theme="bug"] .workbench-rail,
 :root[data-theme="bug"] .chat-sidebar,
 :root[data-theme="bug"] .configuration-sidebar,
 :root[data-theme="bug"] .aigc-workbench-sidebar,
 :root[data-theme="bug"] .workspace-agent-navigation,
 :root[data-theme="bug"] .knowledge-base-navigation {
-  color: #fff8ee;
-  border-color: var(--accent-strong);
+  --nav-label: #d9be9e;
+  --nav-active: #594032;
+  --nav-accent: #b9d991;
+  color: var(--primary-text);
+  border-color: #513c30;
+  background: #392a22;
+}
+
+:root[data-theme="bug"] .workbench-rail {
   background: var(--rail);
 }
 
-:root[data-theme="bug"] .workbench-rail .product-mark__image {
-  border-color: #fff8ee;
+[data-theme="bug"] :is(.workbench-rail, .chat-sidebar, .configuration-sidebar,
+.aigc-workbench-sidebar, .workspace-agent-navigation, .knowledge-base-navigation) :is(header, nav, .sidebar-footer, .workbench-rail__actions, .aigc-workbench-sidebar__footer, .archived-chat-button, .session-selection-toolbar) {
+  --bp-danger-text: #ffbcbc;
+  --text-primary: var(--primary-text);
+  --text-secondary: #eddfcd;
+  --text-tertiary: var(--nav-label);
+  --accent: var(--nav-accent);
+  --accent-strong: var(--nav-accent);
+  --fg: var(--nav-accent);
+  --eye: var(--nav-accent);
+  --focus: var(--nav-accent);
+  --border: #614b3e;
+  --surface-soft: var(--nav-active);
+  --surface-hover: #4a382d;
+  --accent-soft: #544135;
 }
 
-/* AIGC 二级侧栏的标题与状态说明固定使用深色面板前景，避免继承内容区文字令牌。 */
-:root[data-theme="bug"] .aigc-workbench-sidebar .bp-sidebar-header__eyebrow,
-:root[data-theme="bug"] .aigc-workbench-sidebar__footer {
-  color: #fff8ee;
-}
-
-:root[data-theme="bug"] .aigc-workbench-sidebar__footer {
-  border-color: #6e5948;
-}
-
-:root[data-theme="bug"] .aigc-workbench-sidebar__footer small {
-  color: #d8cbbb;
-}
-
-:root[data-theme="bug"] .workbench-main-nav button,
-:root[data-theme="bug"] .workbench-rail__actions .icon-button,
-:root[data-theme="bug"] .chat-sidebar button,
-:root[data-theme="bug"] .configuration-sidebar button,
-:root[data-theme="bug"] .aigc-workbench-sidebar button,
-:root[data-theme="bug"] .workspace-agent-navigation button,
-:root[data-theme="bug"] .knowledge-base-navigation button {
-  color: #d8cbbb;
-}
-
-:root[data-theme="bug"] .workbench-main-nav button:hover,
-:root[data-theme="bug"] .workbench-main-nav button.is-active,
-:root[data-theme="bug"] .workbench-rail__actions .icon-button:hover,
-:root[data-theme="bug"] .chat-sidebar button:hover,
-:root[data-theme="bug"] .configuration-sidebar button:hover,
-:root[data-theme="bug"] .aigc-workbench-sidebar button:hover,
-:root[data-theme="bug"] .workspace-agent-navigation button:hover,
-:root[data-theme="bug"] .knowledge-base-navigation button:hover {
-  color: #fff8ee;
-  background: #514035;
-}
-
-/* 账户信息位于深棕侧栏，使用专用浅色文字保持层级清晰。 */
-:root[data-theme="bug"] .chat-sidebar .account-button strong {
-  color: #fff8ee;
-}
-
-:root[data-theme="bug"] .chat-sidebar .account-button small {
-  color: #d8cbbb;
-}
-
-/* Session 的悬停底色由整行承担，避免操作按钮区域出现颜色断层。 */
-:root[data-theme="bug"] .session-row:hover {
-  color: #fff8ee;
-  background: #514035;
-}
-
-:root[data-theme="bug"] .session-row:hover .session-row__open {
-  color: inherit;
-  background: transparent;
+:root[data-theme="bug"] :is(.configuration-nav, .aigc-workbench-nav, .workspace-agent-navigation nav, .knowledge-base-navigation nav) > button:is(:hover,.is-active) {
+  color: var(--primary-text);
+  background: var(--nav-active);
 }
 
 :root[data-theme="bug"] .workbench-main-nav button.is-active,
-:root[data-theme="bug"] .session-row.is-active,
-:root[data-theme="bug"] .configuration-nav > button.is-active,
-:root[data-theme="bug"] .aigc-workbench-nav button.is-active,
-:root[data-theme="bug"] .workspace-agent-navigation nav button.is-active,
-:root[data-theme="bug"] .knowledge-base-navigation nav button.is-active {
-  color: #fff8ee;
-  background: #514035;
-  box-shadow: inset 4px 0 0 var(--eye);
+:root[data-theme="bug"] .chat-sidebar .new-chat-button {
+  color: var(--rail);
+  background: var(--nav-accent);
+  border-color: transparent;
+  box-shadow: none;
 }
 
-/* 选中会话的标题与操作入口沿用整行前景，避免省略号在深棕底上丢失。 */
-:root[data-theme="bug"] .session-row.is-active .session-row__open,
-:root[data-theme="bug"] .session-row.is-active .session-actions__trigger,
-:root[data-theme="bug"] .configuration-nav > button.is-active small,
-:root[data-theme="bug"] .aigc-workbench-nav button.is-active small,
-:root[data-theme="bug"] .workspace-agent-navigation nav button.is-active small,
-:root[data-theme="bug"] .knowledge-base-navigation nav button.is-active small {
-  color: inherit;
+:root[data-theme="bug"] .chat-sidebar .new-chat-button:hover {
+  background: var(--primary-text);
 }
 
-:root[data-theme="bug"] .session-row.is-active .session-actions__trigger:hover {
-  color: #fff8ee;
-  background: #6e5948;
-}
-
-/* BUG 日常容器使用细边框与柔和阴影，避免整页组件都呈现玩具块感。 */
-:root[data-theme="bug"] .theme-segment,
-:root[data-theme="bug"] .bugpaw-auth-visual,
-:root[data-theme="bug"] .form-frame,
-:root[data-theme="bug"] .composer,
-:root[data-theme="bug"] .configuration-section,
-:root[data-theme="bug"] .bp-section,
-:root[data-theme="bug"] .knowledge-base-overview,
-:root[data-theme="bug"] .knowledge-base-documents,
-:root[data-theme="bug"] .knowledge-base-side-panel,
-:root[data-theme="bug"] .knowledge-base-search-panel,
-:root[data-theme="bug"] .resource-grid article,
-:root[data-theme="bug"] .scheduled-task-card,
-:root[data-theme="bug"] .workspace-file-preview,
-:root[data-theme="bug"] .workspace-resources-page__heading,
-:root[data-theme="bug"] .knowledge-base-workspace__heading,
-:root[data-theme="bug"] .configuration-dialog {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: var(--shadow-soft);
-}
-
-:root[data-theme="bug"] .icon-button,
-:root[data-theme="bug"] .theme-segment button,
-:root[data-theme="bug"] input:not(:where(.bp-input, .bp-choice__input)),
-:root[data-theme="bug"] textarea:not(:where(.bp-input)),
-:root[data-theme="bug"] select,
-:root[data-theme="bug"] .session-row,
-:root[data-theme="bug"] .session-nav > button,
-:root[data-theme="bug"] .configuration-nav > button,
-:root[data-theme="bug"] .server-speech-input__button,
-:root[data-theme="bug"] .danger-button {
-  border-radius: 7px;
-}
-
-:root[data-theme="bug"] .question-composer,
-:root[data-theme="bug"] .question-timeline-card {
-  border-radius: 10px;
+:root[data-theme="bug"] .workbench-rail__close {
+  color: var(--primary-text);
 }
 
 /* 像素按压只留给关键动作，形成有节制的品牌签名。 */
@@ -661,21 +552,9 @@ textarea:focus-visible {
   filter: saturate(0.92) contrast(1.04);
 }
 
-/* 登录页保留强品牌画面，表单本身沿用日常组件的柔和边界。 */
-:root[data-theme="bug"] .login-page {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: var(--shadow-soft);
-}
-
-:root[data-theme="bug"] .login-brand-panel {
+/* 首次设置沿用登录的夜间插画，步骤文字使用亮色。 */
+:root[data-theme="bug"] .setup-brand-panel {
   background: var(--rail);
-}
-
-:root[data-theme="bug"] .hero-art {
-  border: 2px solid #fff8ee;
-  border-radius: 7px;
-  box-shadow: var(--shadow-pixel);
 }
 
 :root[data-theme="bug"] .password-field {
@@ -712,11 +591,6 @@ textarea:focus-visible {
 
   .configuration-overview-page .configuration-page__heading {
     gap: 12px;
-  }
-
-  .workspace-resources-page__heading,
-  .knowledge-base-workspace__heading {
-    padding: 16px;
   }
 
   .configuration-overview-mascot {

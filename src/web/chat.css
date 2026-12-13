@@ -251,28 +251,12 @@
 }
 
 .new-chat-button {
-  min-height: 44px;
-  gap: 10px;
+  min-height: var(--bp-touch-target);
   margin: 18px 0 6px;
-  padding: 0 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  color: var(--text-primary);
-  background: var(--surface);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(23, 31, 26, 0.04);
-}
-
-.new-chat-button:hover {
-  border-color: color-mix(in srgb, var(--border-strong) 58%, var(--text-secondary));
-  background: var(--surface-hover);
-}
-
-.new-chat-button kbd {
-  margin-left: auto;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-weight: 400;
+  justify-content: center;
+  color: var(--primary-text);
+  background: var(--primary-bg);
+  font-weight: 700;
 }
 
 .sidebar-search {
@@ -331,13 +315,13 @@
 }
 
 .session-row__open {
-  min-height: 38px;
+  min-height: 42px;
   min-width: 0;
   flex: 1;
   gap: 9px;
   padding: 0 10px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 13px;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -871,9 +855,6 @@ img.message-avatar {
   box-shadow: 0 0 0 7px var(--surface), 0 0 0 8px var(--border);
 }
 
-.session-intro__agent-avatar {
-  object-fit: cover;
-}
 
 .session-intro h1 {
   margin: 0;
@@ -893,8 +874,109 @@ img.message-avatar {
   margin-top: 18px;
 }
 
+/* 空会话独享居中构图，历史加载和流式消息仍按普通文档流定位。 */
+.message-column:has(.session-intro--live) {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding-block: 24px;
+}
+
+.message-scroll:has(.session-intro--live) {
+  background: radial-gradient(ellipse at 50% 46%, var(--surface), transparent 68%);
+}
+
+.session-intro.session-intro--live {
+  width: min(100%, 580px);
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.session-intro__mascot {
+  display: block;
+  width: clamp(112px, 18vh, 176px);
+  margin: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.session-intro--live h1 {
+  font-size: clamp(26px, 5cqi, 38px);
+  font-weight: 750;
+  text-wrap: balance;
+  letter-spacing: -.035em;
+}
+
+.session-intro__agent-avatar {
+  display: inline-grid;
+  width: 1em;
+  height: 1em;
+  margin-right: .32em;
+  vertical-align: middle;
+  object-fit: cover;
+  border-radius: 28%;
+}
+
+span.session-intro__agent-avatar {
+  display: none;
+}
+
+.session-intro--live p {
+  margin: 10px 0 0;
+  text-wrap: pretty;
+}
+
+.session-starters {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.session-starters .bp-button {
+  height: auto;
+  min-height: 46px;
+  padding: 10px 18px;
+  font-size: 13px;
+  border-radius: var(--bp-radius-panel);
+}
+
+.session-starters svg {
+  color: var(--fg);
+}
+
+.session-starters .bp-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+@container (max-width: 480px) {
+  .session-starters {
+    gap: 6px;
+  }
+
+  .session-starters .bp-button {
+    flex: 1;
+    padding: 9px 2px;
+    font-size: 12px;
+  }
+
+  .session-starters .bp-button__content {
+    flex-direction: column;
+  }
+}
+
+@media (max-height: 600px) {
+  .session-intro__mascot {
+    display: none;
+  }
+}
+
 .message-row {
-  margin: 0 0 38px;
+  margin: 0 0 32px;
 }
 
 .message-row.is-user {
@@ -972,7 +1054,7 @@ img.message-avatar {
 
 .message-content {
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.78;
 }
 
@@ -993,8 +1075,8 @@ img.message-avatar {
   width: fit-content;
   max-width: min(100%, 620px);
   padding: 13px 16px;
-  border-radius: 12px 12px 4px 12px;
-  background: var(--surface-soft);
+  border-radius: 18px 18px 5px 18px;
+  background: var(--accent-soft);
 }
 
 /* 编辑历史消息时保留原气泡，只用轻量描边标识即将创建分支的来源。 */
@@ -1571,9 +1653,7 @@ img.message-avatar {
 }
 
 .message-actions--separated {
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  margin-top: 6px;
 }
 
 /* 本轮活动总控与消息操作共用底栏，避免活动按钮独占一行。 */
@@ -1818,9 +1898,9 @@ img.message-avatar {
   position: relative;
   width: min(100%, 790px);
   margin: 0 auto;
-  padding: 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
   transition: 180ms ease;
@@ -1897,7 +1977,7 @@ img.message-avatar {
 .composer textarea {
   display: block;
   width: 100%;
-  min-height: 46px;
+  min-height: 56px;
   max-height: 160px;
   padding: 5px 6px;
   resize: none;
@@ -1905,7 +1985,7 @@ img.message-avatar {
   color: var(--text-primary);
   background: transparent;
   outline: none;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.55;
 }
 
@@ -2214,8 +2294,8 @@ img.message-avatar {
   place-items: center;
   border: 0;
   border-radius: 10px;
-  color: #f8fbf9;
-  background: var(--accent-strong);
+  color: var(--primary-text);
+  background: var(--primary-bg);
   transition: 160ms ease;
   transition-property: filter, transform;
 }
@@ -2416,14 +2496,14 @@ img.message-avatar {
     margin-left: -8px;
   }
 
-  .chat-workbench-switcher {
-    display: inline-flex;
-  }
+  .chat-sidebar:not(.is-open, .is-swiping) { visibility: hidden; }
+}
 
-  /* 竖屏中为会话入口、工作台、Agent 选择器和新建会话预留稳定的四列布局。 */
+/* 平板竖屏保留右侧查找和文件入口，手机横竖屏共用四列。 */
+@media (orientation: portrait), (max-width: 760px) {
   .live-chat-header {
     display: grid;
-    grid-template-columns: 44px minmax(0, 0.82fr) minmax(0, 1fr) 44px;
+    grid-template-columns: 44px minmax(0, .68fr) 44px minmax(0, 1fr) 44px 44px;
     column-gap: 8px;
     justify-content: initial;
     padding: 0 12px;
@@ -2434,10 +2514,12 @@ img.message-avatar {
   }
 
   .live-chat-header .mobile-menu {
+    display: inline-grid;
     margin-left: 0;
   }
 
   .live-chat-header .chat-workbench-switcher {
+    display: inline-flex;
     width: 100%;
     justify-content: center;
     padding: 0;
@@ -2531,6 +2613,8 @@ img.message-avatar {
   .chat-sidebar.is-open {
     transform: translateX(0);
   }
+
+  .session-row__open, .archived-chat-button { min-height: var(--bp-touch-target); }
 
   .chat-sidebar.is-swiping {
     transition: none;
@@ -3168,7 +3252,35 @@ img.message-avatar {
 .reference-composer__footer { padding-top: 8px; border-top: 1px solid var(--border); }
 @media (max-width: 760px) {
   /* 手机端从会话历史搜索，顶栏释放对应的按钮和占位。 */
+  .live-chat-header {
+    grid-template-columns: 44px minmax(0, .68fr) minmax(0, 1fr) 44px;
+  }
+
   .live-chat-header .chat-search-shortcut {
     display: none;
+  }
+}
+
+/* 极窄输入区给模型单独一行，避免长名称仅剩下拉箭头。 */
+@container (max-width: 365px) {
+  .reference-composer__control-rail {
+    flex-wrap: wrap;
+  }
+
+  .composer-session-controls {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .composer-model-control {
+    max-width: none;
+  }
+
+  .agent-model-menu .bp-select__icon {
+    display: none;
+  }
+
+  .composer textarea::placeholder {
+    font-size: 13px;
   }
 }

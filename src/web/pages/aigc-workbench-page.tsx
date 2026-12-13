@@ -132,21 +132,22 @@ function AigcOverview() {
     if (result.status === "success") setConnectionResult({ channelId: primaryComfyChannel.id, ...result.data });
   }
 
+  // 汇总数据直接指向对应的管理页，沿用路由离开保护。
   const cards = [
-    { label: "渠道", value: channels?.channels?.length ?? "—", detail: `${channels?.channels?.filter((item) => item.enabled).length ?? 0} 个已启用` },
-    { label: "接口", value: interfaces.length || "—", detail: `${interfaces.filter((item) => item.enabled).length} 个可试运行` },
-    { label: "工作流", value: workflows?.workflows.length ?? "—", detail: "ComfyUI 编排资产" },
-    { label: "任务", value: tasks?.total ?? "—", detail: `${tasks?.running ?? 0} 运行中 · ${tasks?.failed ?? 0} 失败` },
+    { label: "渠道", page: "aigc-channels" as const, value: channels?.channels?.length ?? "—", detail: `${channels?.channels?.filter((item) => item.enabled).length ?? 0} 个已启用` },
+    { label: "接口", page: "aigc-interfaces" as const, value: interfaces.length || "—", detail: `${interfaces.filter((item) => item.enabled).length} 个可试运行` },
+    { label: "工作流", page: "aigc-workflows" as const, value: workflows?.workflows.length ?? "—", detail: "ComfyUI 编排资产" },
+    { label: "任务", page: "aigc-tasks" as const, value: tasks?.total ?? "—", detail: `${tasks?.running ?? 0} 运行中 · ${tasks?.failed ?? 0} 失败` },
   ];
 
   return (
     <div className="aigc-workbench-page">
-      <header className="aigc-page-heading"><h1>概览</h1><p>从这里确认创作链路是否就绪，并快速进入 OpenAI、Grok 或 ComfyUI 运行。</p></header>
+      <header className="aigc-page-heading"><span className="configuration-eyebrow">AIGC</span><h1>概览</h1><p>从这里确认创作链路是否就绪，并快速进入 OpenAI、Grok 或 ComfyUI 运行。</p></header>
       <div className="aigc-overview-grid">
         {cards.map((card) => (
-          <section key={card.label} className="aigc-overview-card">
+          <Button key={card.label} className="aigc-overview-card" onClick={() => navigateTo({ page: card.page })}>
             <span>{card.label}</span><strong>{card.value}</strong><small>{card.detail}</small>
-          </section>
+          </Button>
         ))}
       </div>
       <section className="configuration-form-card aigc-readiness-card">

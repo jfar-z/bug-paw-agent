@@ -1,9 +1,10 @@
-import { ChevronLeft, ChevronRight, Clock3, Pencil, RefreshCcw } from "lucide-react";
+import { FileText, FolderTree, ListChecks, ChevronLeft, ChevronRight, Clock3, Pencil, RefreshCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { RefCallback, RefObject } from "react";
 
 import type { AgentProfileDocument } from "../../../../shared/agent-contracts";
 import type { WorkspaceFileSummary } from "../../../../shared/contracts";
+import { Button } from "../../../ui/controls";
 import { AgentAvatar } from "../../../components/agent-avatar";
 import { AgentReferenceChips } from "../../../components/agent-reference-chips";
 import { MessageAttachments } from "../../../components/message-attachments";
@@ -50,12 +51,20 @@ interface ConversationTimelineViewProps {
   onPreview(summary: WorkspaceFileSummary): void;
   onWorkspaceLink?(href: string): boolean;
   onCreateAgent(): void;
+  onStartDraft?(prompt: string): void;
   onToggleSpeech(turn: AgentTurn): void;
   editingEntryId?: string;
   onEditHistory?(entryId: string): void;
   onNavigateHistory?(entryId: string): void;
   onRegenerate?(entryId: string): void;
 }
+
+/** 仅供填写草稿，实际执行前由用户补充内容并发送。 */
+const starters = [
+  { icon: FolderTree, title: "读懂项目", text: "请梳理当前项目的目录结构、主要模块和入口文件，说明它们如何协作。" },
+  { icon: ListChecks, title: "拆解任务", text: "请把下面的目标拆解成可执行的步骤，并列出需要先确认的问题。\n" },
+  { icon: FileText, title: "整理笔记", text: "请整理以下内容，提炼要点、待办事项和未解决的问题。\n" },
+];
 
 /** 渲染会话时间线，保持既有 DOM 顺序、ARIA 与流式块语义。 */
 export function ConversationTimelineView(props: ConversationTimelineViewProps) {
@@ -88,11 +97,28 @@ export function ConversationTimelineView(props: ConversationTimelineViewProps) {
           {props.historyState === "error" ? <button type="button" onClick={props.onRetryHistory}>加载失败，重试</button> : null}
           {props.historyState === "complete" ? <span>已加载全部消息</span> : null}
         </div> : null}
-        {props.timeline.length === 0 && <div className="session-intro">
-          {props.activeAgent ? <AgentAvatar agent={props.activeAgent} className="agent-orbit session-intro__agent-avatar" label={`${props.activeAgent.profile.name} 头像`} /> : <span className="agent-orbit">?</span>}
-          <h1>{props.activeAgent?.profile.name ?? "从这里开始协作。"}</h1>
-          {props.noAvailableAgent ? <><p>请先在 Agent 管理中创建 Agent，再开始对话。</p><button type="button" className="configuration-primary-action session-intro__create-agent" onClick={props.onCreateAgent}>创建 Agent</button></> : <p>{props.activeAgent?.profile.description?.trim() || `准备好后，向 ${props.activeAgent?.profile.name ?? "你的 Agent"} 发出第一条消息，开始推进你的工作。`}</p>}
-        </div>}
+        {props.timeline.length === 0 && !props.opening && (
+          <div className="session-intro session-intro--live">
+            <img className="session-intro__mascot" alt="" src="/brand/bugpaw/bugpaw-mascot.png" />
+            <h1>
+              {props.activeAgent && <AgentAvatar agent={props.activeAgent} className="session-intro__agent-avatar" label={`${props.activeAgent.profile.name} 头像`} />}
+              {props.activeAgent?.profile.name ?? "从这里开始协作。"}
+            </h1>
+            {props.noAvailableAgent ? <>
+              <p>请先在 Agent 管理中创建 Agent，再开始对话。</p>
+              <Button variant="primary" className="session-intro__create-agent" onClick={props.onCreateAgent}>创建 Agent</Button>
+            </> : <p>{props.activeAgent?.profile.description?.trim() || "今天想一起做点什么？"}</p>}
+            {props.onStartDraft && (
+              <div className="session-starters" role="group" aria-label="填写消息草稿">
+                {starters.map(({ icon: Icon, title, text }) => (
+                  <Button key={title} title={text} onClick={() => props.onStartDraft?.(text)}>
+                    <Icon aria-hidden="true" />{title}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {props.timeline.map((entry) => entry.type === "user" ? (
           <article className={`message-row is-user${entry.source === "scheduled" ? " is-scheduled" : ""}${props.editingEntryId && entry.piEntryId === props.editingEntryId ? " is-editing-source" : ""}${props.focusedEntryId && entry.piEntryId === props.focusedEntryId ? " is-session-search-focus" : ""}`} data-session-entry-id={entry.piEntryId} id={userMessageDomId(entry.id)} key={entry.id}>
             <div className="message-meta">

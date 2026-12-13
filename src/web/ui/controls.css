@@ -11,6 +11,7 @@
   color: var(--text-primary);
   background: var(--surface);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background var(--bp-transition),
@@ -94,6 +95,16 @@
   border-radius: var(--bp-radius-control);
   padding: var(--bp-space-2) var(--bp-space-3);
   font: inherit;
+}
+.bp-input:not(:disabled):hover {
+  border-color: var(--border-strong);
+}
+.bp-input:focus-visible {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--halo);
+}
+.bp-input::placeholder {
+  color: var(--text-tertiary);
 }
 .bp-input--area {
   resize: vertical;

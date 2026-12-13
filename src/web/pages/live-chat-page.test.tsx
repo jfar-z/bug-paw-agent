@@ -489,6 +489,18 @@ beforeEach(() => {
 
 describe("LiveChatPage 时间线", () => {
 
+it("起步选项只填写空草稿并聚焦，已有文字不被覆盖或自动发出", async () => {
+  renderLiveChatPage(<LiveChatPage {...props} />);
+  fireEvent.click(await screen.findByRole("button", { name: "读懂项目" }));
+  const input = screen.getByRole("textbox", { name: "消息内容" });
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("请梳理当前项目的目录结构、主要模块和入口文件，说明它们如何协作。");
+  expect(screen.queryByRole("group", { name: "填写消息草稿" })).not.toBeInTheDocument();
+  expect(operationLog.some(item => item.includes("POST") && item.includes("/messages"))).toBe(false);
+  fireEvent.change(input, { target: { value: "" } });
+  expect(screen.getByRole("button", { name: "拆解任务" })).toBeEnabled();
+});
+
 it("粗指针环境仍按键盘修饰键区分发送与换行", async () => {
   vi.stubGlobal("matchMedia", vi.fn((query: string) => mediaQueryResult(query === "(pointer: coarse)")));
   renderLiveChatPage(<LiveChatPage {...props} />);

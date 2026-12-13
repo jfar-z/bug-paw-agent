@@ -1,5 +1,5 @@
 import { ChevronLeft, Database, File, Folder, Plus, Terminal, WandSparkles } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ComponentProps, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ComponentProps, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { AgentReference, FileReference } from "../../shared/agent-reference-contracts";
 import type { ComposerCatalog } from "../../shared/contracts";
 import { useApiTask } from "../api-task-provider";
@@ -7,6 +7,7 @@ import { Menu } from "../ui/menu";
 import { AgentReferenceChips } from "./agent-reference-chips";
 
 interface ReferenceComposerProps {
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
   value: string;
   references: AgentReference[];
   disabled: boolean;
@@ -41,7 +42,7 @@ function shouldSubmitComposerOnEnter(event: ReactKeyboardEvent<HTMLTextAreaEleme
 /**
  * 支持 @ 资源引用、/ 安全命令补全与加号快捷选择的对话输入组件。
  */
-export function ReferenceComposer({ value, references, disabled, loadCatalog, onChange, onReferencesChange, onSubmit, onCatalogError, onFilesInput, editingContext, attachmentControl, attachmentContent, railControls, bottomControls }: ReferenceComposerProps) {
+export function ReferenceComposer({ inputRef, value, references, disabled, loadCatalog, onChange, onReferencesChange, onSubmit, onCatalogError, onFilesInput, editingContext, attachmentControl, attachmentContent, railControls, bottomControls }: ReferenceComposerProps) {
   const { runApiTask } = useApiTask();
   const [text, setText] = useState(value);
   const [catalog, setCatalog] = useState<ComposerCatalog>();
@@ -49,7 +50,8 @@ export function ReferenceComposer({ value, references, disabled, loadCatalog, on
   const [activeIndex, setActiveIndex] = useState(0);
   const [menuDirectory, setMenuDirectory] = useState("");
   const [draggingInput, setDraggingInput] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const localInput = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = inputRef ?? localInput;
   const dragDepthRef = useRef(0);
   const candidateMenuRef = useRef<HTMLDivElement>(null);
   const activeTriggerRef = useRef<string | undefined>(undefined);

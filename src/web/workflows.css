@@ -95,12 +95,12 @@
   background: var(--surface-hover);
 }
 .wf-primary {
-  color: var(--surface);
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  color: var(--primary-text);
+  background: var(--primary-bg);
+  border-color: var(--primary-bg);
 }
 .wf-primary:hover:not(:disabled) {
-  background: var(--accent);
+  background: var(--primary-bg);
 }
 .wf-list-toolbar {
   margin-bottom: 16px;
@@ -185,6 +185,21 @@
   padding: 36px 20px;
   text-align: center;
   color: var(--text-secondary);
+}
+/* 列表空态沿用节点画布的点阵，加载提示仍为纯文本。 */
+.wf-list-toolbar + div.wf-empty {
+  min-height: 46dvh;
+  border: 1px solid var(--border);
+  border-radius: var(--bp-radius-panel);
+  background: radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 20px 20px, var(--surface);
+}
+.wf-list-toolbar + div.wf-empty > svg {
+  box-sizing: content-box;
+  background: var(--panel);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--bp-radius-panel);
+  box-shadow: var(--shadow-soft);
 }
 .wf-empty svg {
   margin-bottom: 16px;
