@@ -42,7 +42,7 @@
 .aigc-mcp-client h3 { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .aigc-mcp-grants { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; }
 .aigc-mcp-grants > span { padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 10px; overflow-wrap: anywhere; }
-.aigc-mcp-client__actions { display: flex; align-items: center; gap: 16px; }
+.aigc-mcp-client__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .aigc-mcp-security { display: flex; align-items: center; gap: 10px; margin: 20px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.7; }
 .aigc-mcp-security svg { flex: none; }
 .aigc-mcp-issued { padding: 18px; margin-top: 20px; border: 1px solid var(--focus); border-radius: 12px; background: var(--surface); }
@@ -125,6 +125,7 @@
   .aigc-mcp-endpoint code { flex-basis: 100%; }
   .aigc-mcp-endpoint > div button { margin-left: 0; }
   .aigc-mcp-client { padding: 20px 16px; gap: 12px; }
+  .aigc-mcp-client__actions { grid-column: 1 / -1; gap: 8px; }
   .aigc-config-drawer > .bp-dialog__header, .aigc-config-drawer > .bp-dialog__body { padding: 24px 20px; }
   .aigc-config-drawer > .bp-dialog__footer { padding: 16px 20px max(16px, env(safe-area-inset-bottom)); }
   .aigc-config-drawer > .bp-dialog__footer > small { display: none; }
