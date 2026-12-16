@@ -401,6 +401,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     allowedTools: async (agentId) => (await agentStore.get(agentId))?.profile.allowedTools ?? [],
   }, aigcAgentLimits, aigcSubmissionLocks);
   const aigcMcpService = new AigcMcpService({
+    keyFile: join(paths.appDir, "aigc-mcp-encryption.key"),
     database: applicationDatabase, interfaces: aigcInterfaces, connections: aigcConnections,
     workflows: aigcWorkflows, tasks: aigcTasks, assets: aigcAssets,
     publicFiles: aigcPublicFiles, publicOrigin: aigcPublicOrigin,

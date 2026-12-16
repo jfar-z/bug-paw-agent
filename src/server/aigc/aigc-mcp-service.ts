@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
-import type { AigcRunInputValue, AigcSingleRunInputValue, AigcTaskRecord } from "../../shared/aigc-contracts";
+import { decryptMcpKey, encryptMcpKey } from "./aigc-mcp-key-storage";
+import type { AigcMcpClient, AigcMcpKeyResponse, AigcRunInputValue, AigcSingleRunInputValue, AigcTaskRecord } from "../../shared/aigc-contracts";
 import type { Database } from "../database/database";
 import { KeyedMutex } from "../core/keyed-mutex";
 import { toSafePublicMessage } from "../core/errors";
@@ -22,21 +23,6 @@ const MCP_INPUT_MEDIA_TYPES = new Set([
   "audio/mpeg", "audio/wav", "audio/x-wav", "audio/flac", "audio/ogg", "audio/mp4", "audio/aac",
 ]);
 
-/** 对外只返回令牌元数据，令牌明文仅在创建时返回一次。 */
-export interface AigcMcpClient {
-  id: string;
-  name: string;
-  interfaceIds: string[];
-  operations: McpOperation[];
-  createdAt: string;
-  revokedAt?: string;
-}
-
-interface ClientRow extends Record<string, unknown> {
-  id: string; name: string; interface_ids_json: string; operations_json: string;
-  created_at: string; revoked_at: string | null;
-}
-
 interface UploadRow extends Record<string, unknown> {
   id: string; client_id: string; name: string; media_type: string; size: number; created_at: string;
 }
@@ -53,6 +39,7 @@ export class AigcMcpService {
 
   constructor(private readonly dependencies: {
     database: Database;
+    keyFile: string;
     interfaces: AigcInterfaceService;
     connections: AigcConnectionService;
     workflows: AigcWorkflowService;
@@ -70,24 +57,24 @@ export class AigcMcpService {
     const name = await this.validateScope(input);
     const token = `bpmcp_${randomBytes(32).toString("base64url")}`;
     const client: AigcMcpClient = {
-      id: randomUUID(), name, interfaceIds: input.interfaceIds,
+      id: randomUUID(), name, canCopyKey: true, interfaceIds: input.interfaceIds,
       operations: input.operations, createdAt: new Date().toISOString(),
     };
-    this.dependencies.database.write(
-      "INSERT INTO aigc_mcp_clients(id,name,token_hash,interface_ids_json,operations_json,created_at) VALUES (?,?,?,?,?,?)",
-      [client.id, name, hash(token), JSON.stringify(client.interfaceIds), JSON.stringify(client.operations), client.createdAt],
-    );
+    try {
+      const encrypted = encryptMcpKey(this.dependencies.keyFile, client.id, token, () => this.clients.hasCiphertext());
+      this.clients.insert(client, hash(token), encrypted);
+    } catch {
+      throw new AigcMcpError("MCP_KEY_STORAGE_FAILED", "签发 MCP Key 时加密或保存失败，请检查加密文件与数据库的权限和完整性");
+    }
     return { client, token };
   }
 
   /** 修改授权范围时保留原令牌，禁止恢复已撤销的客户端。 */
   async update(id: string, input: { name: string; interfaceIds: string[]; operations: McpOperation[] }): Promise<AigcMcpClient> {
     const name = await this.validateScope(input);
-    const result = this.dependencies.database.write(
-      "UPDATE aigc_mcp_clients SET name = ?, interface_ids_json = ?, operations_json = ? WHERE id = ? AND revoked_at IS NULL",
-      [name, JSON.stringify(input.interfaceIds), JSON.stringify(input.operations), id],
-    );
-    if (!result.changes) throw new AigcMcpError("MCP_CLIENT_NOT_FOUND", "MCP 客户端不存在或已撤销");
+    if (!this.clients.update(id, { ...input, name })) {
+      throw new AigcMcpError("MCP_CLIENT_NOT_FOUND", "MCP 客户端不存在或已撤销");
+    }
     return this.currentClient(id);
   }
 
@@ -110,18 +97,35 @@ export class AigcMcpService {
 
   /** 每次操作读取最新权限，避免请求准备期间继续使用已移除的授权。 */
   private currentClient(id: string): AigcMcpClient {
-    const row = this.dependencies.database.readOne<ClientRow>(
-      "SELECT id,name,interface_ids_json,operations_json,created_at,revoked_at FROM aigc_mcp_clients WHERE id = ? AND revoked_at IS NULL", [id],
-    );
-    if (!row) throw new AigcMcpError("MCP_ACCESS_DENIED", "MCP 客户端未获授权或令牌已撤销");
-    return toClient(row);
+    const client = this.clients.activeById(id);
+    if (!client) throw new AigcMcpError("MCP_ACCESS_DENIED", "MCP 客户端未获授权或令牌已撤销");
+    return client;
   }
 
-  /** 列表绝不包含令牌明文或哈希。 */
+  /** 列表只提供客户端摘要。 */
   listClients(): AigcMcpClient[] {
-    return this.dependencies.database.read<ClientRow>(
-      "SELECT id,name,interface_ids_json,operations_json,created_at,revoked_at FROM aigc_mcp_clients ORDER BY created_at DESC",
-    ).map(toClient);
+    return this.clients.list();
+  }
+
+  /** 只按当前有效授权取回单个原值，不依赖接口可用性或改变授权。 */
+  copyKey(id: string): AigcMcpKeyResponse {
+    let row;
+    try {
+      row = this.clients.activeKey(id);
+    } catch {
+      throw new AigcMcpError("MCP_KEY_STORAGE_FAILED", "复制 MCP Key 时读取客户端授权记录失败，请检查数据库");
+    }
+    if (!row) throw new AigcMcpError("MCP_CLIENT_NOT_FOUND", "MCP 客户端不存在或已撤销");
+    if (row.token_ciphertext === null) {
+      throw new AigcMcpError("MCP_KEY_LEGACY", "历史 Key 无法再次复制。若已遗失，请签发新 Key 并更新客户端配置。");
+    }
+    try {
+      const token = decryptMcpKey(this.dependencies.keyFile, id, row.token_ciphertext);
+      if (hash(token) === row.token_hash) return { token };
+    } catch {
+      throw new AigcMcpError("MCP_KEY_STORAGE_FAILED", "复制 MCP Key 时解密失败，请检查加密文件与数据库是否完整且匹配");
+    }
+    throw new AigcMcpError("MCP_KEY_STORAGE_FAILED", "复制 MCP Key 时令牌与鉴权摘要不匹配，请检查数据库");
   }
 
   /** 撤销即时生效，历史任务与产物保留给管理员查看。 */
@@ -159,11 +163,7 @@ export class AigcMcpService {
   /** 每次请求重新查询令牌状态，不缓存已撤销授权。 */
   authenticate(token: string | undefined): AigcMcpClient | undefined {
     if (!token || !/^bpmcp_[A-Za-z0-9_-]{43}$/.test(token)) return undefined;
-    const row = this.dependencies.database.readOne<ClientRow>(
-      "SELECT id,name,interface_ids_json,operations_json,created_at,revoked_at FROM aigc_mcp_clients WHERE token_hash = ? AND revoked_at IS NULL",
-      [hash(token)],
-    );
-    return row ? toClient(row) : undefined;
+    return this.clients.activeByHash(hash(token));
   }
 
   /** 工具执行时再次核验客户端撤销状态及操作范围。 */
@@ -395,12 +395,6 @@ function normalizePublicOrigin(value: string | undefined): string | undefined {
     throw new TypeError("BUG_PAW_PUBLIC_ORIGIN 必须是不含路径、凭据、查询参数或片段的 HTTP(S) Origin");
   }
   return url.origin;
-}
-
-function toClient(row: ClientRow): AigcMcpClient {
-  return { id: row.id, name: row.name, interfaceIds: JSON.parse(row.interface_ids_json) as string[],
-    operations: JSON.parse(row.operations_json) as McpOperation[], createdAt: row.created_at,
-    ...(row.revoked_at ? { revokedAt: row.revoked_at } : {}) };
 }
 
 function summary(task: AigcTaskRecord) {

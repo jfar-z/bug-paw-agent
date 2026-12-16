@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "../api";
 import { ApiTaskProvider } from "../api-task-provider";
 import { ErrorToastProvider } from "../error-toast-provider";
 import { AigcInterfacesPage } from "./aigc-interfaces-page";
@@ -8,7 +9,7 @@ const interfaces = [
   { id: "i1", name: "图片生成", description: "", protocol: "openai", capability: "text-to-image", channelId: "c1", enabled: true, mcpPublishEnabled: true, toolPublishEnabled: false, config: { model: "image-model" }, createdAt: "2026-10-08", updatedAt: "2026-10-08" },
   { id: "i2", name: "图片编辑", description: "", protocol: "openai", capability: "image-edit", channelId: "c1", enabled: true, mcpPublishEnabled: true, toolPublishEnabled: false, config: { model: "edit-model" }, createdAt: "2026-10-08", updatedAt: "2026-10-08" },
 ];
-const client = { id: "key-1", name: "设计助手", interfaceIds: ["i1"], operations: ["list", "run"], createdAt: "2026-10-08" };
+const client = { canCopyKey: true, id: "key-1", name: "设计助手", interfaceIds: ["i1"], operations: ["list", "run"], createdAt: "2026-10-08" };
 
 /** 使用统一 API 请求和错误弹窗验证真实交互，不生成上游任务。 */
 function setup(failSave = false) {
@@ -32,7 +33,83 @@ function setup(failSave = false) {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+/** 等待客户端摘要加载后再模拟单行复制响应。 */
+async function openClients() {
+  const writeText = vi.fn(async (_text: string) => {});
+  vi.stubGlobal("navigator", { onLine: true, clipboard: { writeText } });
+  const fetchMock = setup();
+  await screen.findByRole("button", { name: "编辑接口 图片生成" });
+  fireEvent.click(screen.getByRole("tab", { name: /MCP 接入与授权/ }));
+  const copy = await screen.findByRole("button", { name: "复制 Key" });
+  return { fetchMock, writeText, copy };
+}
+
 describe("接口配置与 MCP 授权", () => {
+  it("按 ID 编码发送同源空 POST，拒绝缺少令牌的成功响应", async () => {
+    const request = vi.fn().mockResolvedValueOnce(Response.json({ token: "example" })).mockResolvedValueOnce(Response.json({}));
+    vi.stubGlobal("fetch", request);
+    await expect(api.copyAigcMcpKey("a/b")).resolves.toBe("example");
+    expect(request).toHaveBeenCalledWith("/api/v1/aigc/mcp/clients/a%2Fb/copy-key", expect.objectContaining({ method: "POST", credentials: "same-origin" }));
+    expect(request.mock.calls[0][1].body).toBeUndefined();
+    await expect(api.copyAigcMcpKey("b")).rejects.toMatchObject({ code: "API_RESPONSE_INVALID" });
+  });
+
+  it("仅点击时读取，完成写入后才提示成功，期间阻止重复复制、撤销和删除", async () => {
+    const { fetchMock, writeText, copy } = await openClients();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/copy-key"))).toBe(false);
+    let complete!: () => void;
+    const pending = new Promise<void>((resolve) => { complete = resolve; });
+    writeText.mockReturnValueOnce(pending);
+    fetchMock.mockResolvedValueOnce(Response.json({ token: "sample-one" }));
+    fireEvent.click(copy);
+    fireEvent.click(copy);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("sample-one"));
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/key-1/copy-key"))).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "撤销" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "删除" })).toBeDisabled();
+    expect(screen.queryByText("Key 已复制")).toBeNull();
+    complete();
+    expect(await screen.findByText("Key 已复制")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("sample-one");
+  });
+
+  it("区分读取和写入失败，保留安全诊断并允许重试", async () => {
+    const { fetchMock, writeText, copy } = await openClients();
+    fetchMock.mockResolvedValueOnce(Response.json({ error: { code: "MCP_KEY_STORAGE_FAILED", message: "解密校验失败", requestId: "copy-request" } }, { status: 500 }));
+    fireEvent.click(copy);
+    const notice = await screen.findByRole("group", { name: "读取 MCP Key失败" });
+    fireEvent.click(within(notice).getByRole("button", { name: "查看错误详情" }));
+    expect(notice).toHaveTextContent("copy-request");
+    expect(notice).toHaveTextContent("MCP_KEY_STORAGE_FAILED");
+    expect(writeText).not.toHaveBeenCalled();
+    fetchMock.mockImplementation(async () => Response.json({ token: "sample-two" }));
+    writeText.mockRejectedValueOnce(new DOMException("sample-two", "NotAllowedError"));
+    fireEvent.click(copy);
+    expect(await screen.findByRole("group", { name: "写入 MCP Key 到剪贴板失败" })).toHaveTextContent("浏览器拒绝");
+    expect(document.body).not.toHaveTextContent("sample-two");
+    expect(screen.queryByText("Key 已复制")).toBeNull();
+    fireEvent.click(copy);
+    expect(await screen.findByText("Key 已复制")).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["MCP_CLIENT_NOT_FOUND", "MCP_KEY_LEGACY"])("旧页面按服务端 %s 更新操作入口", async (code) => {
+    const { fetchMock, writeText, copy } = await openClients();
+    const legacy = code === "MCP_KEY_LEGACY";
+    fetchMock.mockResolvedValueOnce(Response.json({ error: { code, message: "无法取回该客户端的 Key", requestId: "obsolete" } }, { status: legacy ? 409 : 404 }));
+    fireEvent.click(copy);
+    await screen.findByRole("group", { name: "读取 MCP Key失败" });
+    expect(writeText).not.toHaveBeenCalled();
+    if (legacy) {
+      expect(copy).toBeDisabled();
+      expect(screen.getByText(/历史 Key 无法再次复制/)).toBeVisible();
+      expect(screen.getByRole("button", { name: "编辑授权" })).toBeEnabled();
+    } else {
+      expect(copy).not.toBeInTheDocument();
+      expect(screen.getByText("已撤销")).toBeVisible();
+    }
+  });
+
   it("列表默认不进入编辑，新建与编辑明确区分且关闭时保护未保存修改", async () => {
     const fetchMock = setup();
     await screen.findByRole("button", { name: "编辑接口 图片生成" });

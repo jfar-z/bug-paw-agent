@@ -41,7 +41,7 @@ async function fixture() {
   const tasks = new AigcTaskRepository(join(root, "tasks.json"));
   const getInterface = vi.fn(async () => ({ mcpPublishEnabled: true }));
   const service = new AigcMcpService({
-    database, assets, interfaces: { get: getInterface } as never,
+    database, keyFile: join(root, "mcp.key"), assets, interfaces: { get: getInterface } as never,
     tasks: { listRecords: () => tasks.list(), get: (id: string) => tasks.get(id) } as never,
     connections: {} as never, publicFiles: {} as never, workflows: {} as never,
   });
@@ -80,6 +80,7 @@ describe("永久删除 MCP 客户端", () => {
       expect(getInterface).not.toHaveBeenCalled();
       expect(service.authenticate(first.token)).toBeUndefined();
       expect(service.authenticate(second.token)).toEqual(second.client);
+      expect(service.copyKey(second.client.id).token === second.token).toBe(true);
       expect(service.listClients()).toEqual([second.client]);
       expect(await assets.resolveInputPath(unused.inputId)).toBeUndefined();
       for (const file of [running, done, other]) expect(await assets.resolveInputPath(file.inputId)).toBeDefined();
@@ -179,6 +180,9 @@ describe("永久删除 MCP 客户端", () => {
         message: "MCP Key 已失效，清理未引用的临时上传失败，请检查任务记录和文件存储后重试删除",
         requestId: incomplete.headers["x-request-id"] });
       expect(service.authenticate(token)).toBeUndefined();
+      // 即使文件清理中断，撤销状态和密文清除也应已同时提交。
+      expect(database.readOne("SELECT token_ciphertext FROM aigc_mcp_clients WHERE id = ?", [client.id])).toEqual({ token_ciphertext: null });
+      expect((await app.inject({ method: "POST", url: `${url}/copy-key`, headers })).statusCode).toBe(404);
       const revoked = service.listClients();
       expect(revoked[0].revokedAt).toBeTruthy();
       expect(await assets.resolveInputPath(file.inputId)).toBeDefined();
@@ -191,6 +195,7 @@ describe("永久删除 MCP 客户端", () => {
       database.exec("DROP TRIGGER fail_delete");
 
       expect((await remove(headers)).statusCode).toBe(204);
+      expect((await app.inject({ method: "POST", url: `${url}/copy-key`, headers })).statusCode).toBe(404);
       const legacy = await issue();
       const legacyUrl = `${base}/clients/${legacy.client.id}`;
       expect((await app.inject({ method: "DELETE", url: legacyUrl, headers })).statusCode).toBe(204);

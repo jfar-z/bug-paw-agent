@@ -1,3 +1,4 @@
+import { aigcMcpKeyMigration } from "./migrations/012-aigc-mcp-key";
 import { runTemplatesMigration } from "./migrations/011-run-templates";
 import { mediaLibraryNoteMigration } from "./migrations/010-media-library-note";
 import { mediaLibraryMigration } from "./migrations/009-media-library";
@@ -23,6 +24,7 @@ const MIGRATIONS = [
   mediaLibraryMigration,
   mediaLibraryNoteMigration,
   runTemplatesMigration,
+  aigcMcpKeyMigration,
 ] as const;
 
 /** 按版本顺序执行未应用的数据库 Migration。 */

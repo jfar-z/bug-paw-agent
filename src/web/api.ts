@@ -39,6 +39,7 @@ import type {
   AigcInterfaceInput,
   AigcInterfaceRecord,
   AigcMcpClient,
+  AigcMcpKeyResponse,
   AigcMcpOperation,
   AigcOutputKind,
   AigcOutputPage,
@@ -234,7 +235,7 @@ export function aigcPublicFileUrl(url: string, download = false): string {
 /**
  * 对 fetch 做统一 JSON 和错误协议处理。
  */
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+async function request<T>(url: string, init?: RequestInit, expectedStatus?: number): Promise<T> {
   const hasJsonBody = init?.body !== undefined && !(init.body instanceof FormData);
   const method = init?.method ?? "GET";
   let response: Response;
@@ -259,6 +260,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       undefined,
       { stage: "network", method },
     );
+  }
+  // 对要求明确完成的操作，不能把仅已受理的 202 当成最终结果。
+  if (response.ok && expectedStatus !== undefined && response.status !== expectedStatus) {
+    throw new ApiClientError("API_RESPONSE_INVALID",
+      `BugPaw API 返回 HTTP ${response.status}，未收到预期的 HTTP ${expectedStatus} 完成响应`,
+      response.status, response.headers.get("X-Request-Id") ?? undefined);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -563,8 +570,17 @@ export const api = {
   getAigcInterfaces: () => request<AigcInterfaceDocument>("/api/aigc/interfaces"),
   getAigcMcpClients: () => request<{ clients: AigcMcpClient[] }>("/api/aigc/mcp/clients"),
   createAigcMcpClient: (input: { name: string; interfaceIds: string[]; operations: AigcMcpOperation[] }) => request<{ client: AigcMcpClient; token: string }>("/api/aigc/mcp/clients", { method: "POST", body: JSON.stringify(input) }),
+  /** 仅在用户主动复制时取回原值，避免空响应被写入剪贴板。 */
+  copyAigcMcpKey: async (id: string, signal?: AbortSignal) => {
+    const result = await request<AigcMcpKeyResponse>(`/api/aigc/mcp/clients/${encodeURIComponent(id)}/copy-key`, { method: "POST", signal });
+    if (typeof result?.token !== "string" || !result.token || /\s/.test(result.token)) {
+      throw new ApiClientError("API_RESPONSE_INVALID", "读取 MCP Key 时响应缺少有效令牌", 200);
+    }
+    return result.token;
+  },
   updateAigcMcpClient: (id: string, input: { name: string; interfaceIds: string[]; operations: AigcMcpOperation[] }) => request<{ client: AigcMcpClient }>(`/api/aigc/mcp/clients/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
   revokeAigcMcpClient: (id: string) => request<void>(`/api/aigc/mcp/clients/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  deleteAigcMcpClient: (id: string) => request<void>(`/api/aigc/mcp/clients/${encodeURIComponent(id)}/delete`, { method: "POST" }, 204),
   createAigcInterface: (input: AigcInterfaceInput) => request<AigcInterfaceRecord>("/api/aigc/interfaces", { method: "POST", body: JSON.stringify(input) }),
   updateAigcInterface: (id: string, revision: string, input: AigcInterfaceInput) => request<AigcInterfaceRecord>(`/api/aigc/interfaces/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ revision, ...input }) }),
   deleteAigcInterface: (id: string, revision: string) => request<void>(`/api/aigc/interfaces/${encodeURIComponent(id)}`, { method: "DELETE", body: JSON.stringify({ revision }) }),
