@@ -4,6 +4,7 @@ import type { AigcRunInputValue, AigcSingleRunInputValue, AigcTaskRecord } from 
 import type { Database } from "../database/database";
 import { KeyedMutex } from "../core/keyed-mutex";
 import { toSafePublicMessage } from "../core/errors";
+import { AigcMcpClientRepository } from "./aigc-mcp-client-repository";
 import type { AigcAssetService } from "./aigc-asset-service";
 import type { AigcConnectionService } from "./aigc-connection-service";
 import type { AigcInterfaceService } from "./aigc-interface-service";
@@ -47,6 +48,7 @@ export class AigcMcpError extends Error {
 
 /** 令牌、上传及任务只以外部客户端 ID 作为安全边界。 */
 export class AigcMcpService {
+  private readonly clients: AigcMcpClientRepository;
   private readonly lastQueries = new Map<string, number>();
 
   constructor(private readonly dependencies: {
@@ -59,7 +61,9 @@ export class AigcMcpService {
     publicFiles: AigcPublicFileService;
     publicOrigin?: string;
   }, private readonly lock: KeyedMutex = new KeyedMutex(),
-  private readonly limits: Readonly<AigcAgentLimits> = DEFAULT_AIGC_AGENT_LIMITS) {}
+  private readonly limits: Readonly<AigcAgentLimits> = DEFAULT_AIGC_AGENT_LIMITS) {
+    this.clients = new AigcMcpClientRepository(dependencies.database);
+  }
 
   /** 管理员创建指定接口和操作范围的令牌。 */
   async create(input: { name: string; interfaceIds: string[]; operations: McpOperation[] }) {
@@ -122,12 +126,34 @@ export class AigcMcpService {
 
   /** 撤销即时生效，历史任务与产物保留给管理员查看。 */
   async revoke(id: string): Promise<void> {
-    const result = this.dependencies.database.write(
-      "UPDATE aigc_mcp_clients SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
-      [new Date().toISOString(), id],
-    );
-    if (!result.changes) throw new AigcMcpError("MCP_CLIENT_NOT_FOUND", "MCP 客户端不存在或已撤销");
-    await this.cleanupUploads(id, true);
+    if (!this.clients.revoke(id)) throw new AigcMcpError("MCP_CLIENT_NOT_FOUND", "MCP 客户端不存在或已撤销");
+    await this.lock.run(`uploads:${id}`, () => this.cleanupUploads(id, true));
+  }
+
+  /** 按 ID 永久删除，清理未完成时保留已撤销记录供管理员重试。 */
+  async deleteClient(id: string): Promise<void> {
+    let found: boolean;
+    try {
+      found = this.clients.revoke(id, true);
+    } catch {
+      throw new AigcMcpError("MCP_CLIENT_DELETE_FAILED", "删除 MCP 客户端时无法写入撤销状态，请检查数据库并刷新列表核对授权");
+    }
+    if (!found) throw new AigcMcpError("MCP_CLIENT_NOT_FOUND", "MCP 客户端已不存在，请刷新列表");
+
+    await this.lock.run(`uploads:${id}`, async () => {
+      try {
+        await this.cleanupUploads(id, true);
+      } catch {
+        throw new AigcMcpError("MCP_CLIENT_DELETE_INCOMPLETE", "MCP Key 已失效，清理未引用的临时上传失败，请检查任务记录和文件存储后重试删除");
+      }
+      let deleted: boolean;
+      try {
+        deleted = this.clients.deleteRevoked(id);
+      } catch {
+        throw new AigcMcpError("MCP_CLIENT_DELETE_INCOMPLETE", "MCP Key 已失效，删除客户端授权记录失败，请检查数据库后重试删除");
+      }
+      if (!deleted) throw new AigcMcpError("MCP_CLIENT_NOT_FOUND", "MCP 客户端已不存在，请刷新列表");
+    });
   }
 
   /** 每次请求重新查询令牌状态，不缓存已撤销授权。 */
@@ -338,7 +364,10 @@ export class AigcMcpService {
 
   /** 清理过期或已撤销客户端的孤立输入，保留任务历史引用。 */
   private async cleanupUploads(clientId: string, allUnused: boolean): Promise<number> {
-    const records = await this.dependencies.tasks.listRecords();
+    // 撤销后等已通过鉴权的提交写完任务，再判断引用，避免误删在途任务输入。
+    const records = allUnused
+      ? await this.lock.run("submissions", () => this.dependencies.tasks.listRecords())
+      : await this.dependencies.tasks.listRecords();
     const referenced = new Set(records.flatMap((task) => Object.values(task.inputs).flatMap((value) =>
       (Array.isArray(value) ? value : [value]).flatMap((entry) =>
         entry && typeof entry === "object" && "assetId" in entry && typeof entry.assetId === "string" ? [entry.assetId] : []))));

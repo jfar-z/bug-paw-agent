@@ -119,6 +119,30 @@ describe("AIGC MCP 服务", () => {
     } finally { fixture.close(); }
   });
 
+  it("删除立即拒绝新请求，等待已通过鉴权的任务写入后再清理上传", async () => {
+    const { service, createRun, records, removeInput, close } = await createFixture();
+    try {
+      const { client, token } = await service.create({ name: "客户端", interfaceIds: ["interface-1"], operations: ["upload", "run"] });
+      const file = await service.upload(client, Readable.from("image"), "file.png", "image/png");
+      const persist = createRun.getMockImplementation()!;
+      let deletion: Promise<void> | undefined;
+      createRun.mockImplementationOnce(async (...args) => {
+        deletion = service.deleteClient(client.id);
+        expect(service.authenticate(token)).toBeUndefined();
+        // 让清理有机会读到任务提交前的快照。
+        await new Promise<void>(resolve => setImmediate(resolve));
+        return persist(...args);
+      });
+      const submitted = await service.run(client, { interfaceId: "interface-1", requestKey: "running", parameters: [
+        { name: "prompt", value: "编辑" }, { name: "image", value: file.inputId },
+      ] });
+      await deletion;
+      expect(service.listClients()).toEqual([]);
+      expect(records[0]).toMatchObject({ id: submitted.taskId, inputs: { image: { assetId: file.inputId } } });
+      expect(removeInput).not.toHaveBeenCalled();
+    } finally { close(); }
+  });
+
   it("图片编辑接受有序 inputId 列表，并逐个校验客户端归属", async () => {
     const fixture = await createFixture();
     try {

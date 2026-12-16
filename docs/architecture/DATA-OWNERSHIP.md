@@ -15,6 +15,8 @@ Agent 与 Session 使用保护性外键。未明确选择“同时删除关联 S
 
 删除单个 Session 时，Runtime 先阻止该 Session 的新修改并把 JSONL 原子移动到同卷暂存名；随后 SQLite 在一个事务内删除 Session 元数据及其绑定定时任务。数据库失败时恢复 JSONL，数据库提交后再清理暂存文件。清理失败只记录结构化后台错误，不把已经提交的删除伪装成可重试失败。
 
+MCP 客户端及授权保存在 SQLite 的 `aigc_mcp_clients`，上传归属由 `aigc_mcp_uploads` 维护。永久删除先持久化撤销状态，再按任务历史保留引用的文件并清理该客户端未引用的上传，最后删除客户端行并级联移除上传索引。任务中的 `mcpOrigin.clientId` 保留原始 ID。清理失败后保留已撤销记录以便重试。
+
 禁止恢复 `config.json`、`agent-order.json`、`sessions.json`、`session-metadata.json` 等旧应用 JSON Store。敏感凭据不得进入 SQLite、接口、日志、测试或文档。
 
 修改持久化结构必须新增只前进 Migration，覆盖事务回滚、外键和关闭重开测试，并更新本文件。

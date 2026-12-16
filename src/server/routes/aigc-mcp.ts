@@ -56,6 +56,13 @@ export function registerAigcMcpRoutes(app: FastifyInstance, dependencies: Depend
     catch (error) { return sendMcpError(reply, error); }
   });
 
+  // 旧 DELETE 请求只撤销，永久删除必须显式调用独立的管理操作。
+  app.post<{ Params: { id: string } }>("/api/aigc/mcp/clients/:id/delete", async (request, reply) => {
+    if (!(await requireAuthentication(request, reply, dependencies.authService))) return;
+    try { await dependencies.service.deleteClient(request.params.id); return reply.code(204).send(); }
+    catch (error) { return sendMcpError(reply, error); }
+  });
+
   app.post("/api/aigc/mcp/uploads", async (request, reply) => {
     const client = authenticatedClient(request, dependencies.service);
     if (!client) return sendApiError(reply, 401, "MCP_AUTH_REQUIRED", "请提供有效的 MCP Bearer 令牌");
@@ -167,6 +174,7 @@ function sendMcpError(reply: FastifyReply, error: unknown) {
     : error instanceof Error && "code" in error && error.code === "FST_REQ_FILE_TOO_LARGE" ? "MCP_INPUT_TOO_LARGE"
     : error instanceof TypeError ? "MCP_INPUT_INVALID" : "MCP_OPERATION_FAILED";
   const status = ["MCP_CLIENT_NOT_FOUND", "MCP_ASSET_NOT_FOUND", "MCP_TASK_NOT_FOUND", "MCP_INTERFACE_UNAVAILABLE"].includes(code) ? 404
+    : code === "MCP_CLIENT_DELETE_FAILED" || code === "MCP_CLIENT_DELETE_INCOMPLETE" ? 500
     : code === "MCP_ACCESS_DENIED" ? 403
     : ["MCP_RATE_LIMIT", "MCP_QUOTA_EXCEEDED", "MCP_QUERY_TOO_FREQUENT", "MCP_UPLOAD_QUOTA_EXCEEDED"].includes(code) ? 429
     : code === "MCP_INPUT_TOO_LARGE" ? 413

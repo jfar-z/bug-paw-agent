@@ -9,6 +9,15 @@
 
 新增或修改 API 时，应同时更新 Shared Schema、服务端契约测试、Web Client 测试和本文档；不得在页面组件中新增裸 `/api` 路径。
 
+## AIGC MCP 客户端撤销与删除
+
+两种操作均按客户端 ID 执行，使用工作台登录态，无请求体，成功返回 HTTP 204。仅持有 MCP Bearer、未登录或会话失效返回 401 `AUTH_REQUIRED`。浏览器来源校验失败返回 403 `ORIGIN_REJECTED`。
+
+- `DELETE /api/v1/aigc/mcp/clients/:id` 保留原有撤销语义。记录仍在列表中，重复撤销返回 404 `MCP_CLIENT_NOT_FOUND`。
+- `POST /api/v1/aigc/mcp/clients/:id/delete` 永久删除有效或已撤销的客户端。目标不存在或已被其他页面删除时返回 404 `MCP_CLIENT_NOT_FOUND`，客户端应提示并同步列表。
+
+永久删除时，500 `MCP_CLIENT_DELETE_FAILED` 表示写入撤销状态失败，刷新列表核对授权。500 `MCP_CLIENT_DELETE_INCOMPLETE` 表示 Key 已失效，清理临时上传或删除授权记录未完成。此时清除该行的本地 Key，刷新列表并允许对同一 ID 重试删除。错误体遵循统一约定，展示安全消息和请求标识。
+
 ## AIGC 任务诊断
 
 `GET /api/v1/aigc/tasks/:id` 沿用登录认证，在任务详情中可选返回 `diagnostics`；列表、Agent 与 MCP 摘要不附带此正文。`request` 为实际提交的 `{ method, endpoint, body }`，包含合并默认值后的 OpenAI/Grok 业务入参；endpoint 为相对渠道端点，不暴露渠道地址。JSON body 保持对象，multipart body 为有序 `{ name, value }[]`，文件 value 仅含 `{ name, mediaType, size }`，二进制内容不复制。

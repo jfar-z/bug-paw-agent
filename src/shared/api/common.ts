@@ -16,6 +16,8 @@ export const ApiErrorCodeSchema = Type.Union([
   Type.Literal("TOTP_STATE_CONFLICT"),
   Type.Literal("SECURITY_STORAGE_FAILED"),
 
+  Type.Literal("MCP_CLIENT_DELETE_FAILED"),
+  Type.Literal("MCP_CLIENT_DELETE_INCOMPLETE"),
   Type.Literal("MCP_CLIENT_INPUT_INVALID"),
   Type.Literal("MCP_AUTH_REQUIRED"),
   Type.Literal("MCP_UPLOAD_REQUIRED"),
