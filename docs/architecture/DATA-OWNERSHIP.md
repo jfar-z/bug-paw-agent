@@ -24,3 +24,7 @@ Migration 009 增加 media_libraries 和 media_files。SQLite 负责名称、版
 Migration 010 为 media_libraries 增加非空文本列 note，存量库使用空字符串，沿用原有标识与版本。库名和备注由同一 SQLite 事务保存。回滚到 009 对应的程序时保留该列，旧界面只提供原有功能。
 
 二期媒体授权随 Agent Profile JSON 保存，媒体引用由库和文件的 UUID 组成。结果归档后由媒体库独立管理原件。接受执行时将媒体原件复制到 AIGC 私有入参、公共文件或 DAG 运行资产。DAG 资产的服务端元数据保存本次允许公网传输的判定，公网节点读取该元数据。授权与一次执行的输入不依赖名称匹配。现有库、文件及 Profile 无需离线转换。
+
+Migration 012 为 `aigc_mcp_clients` 增加可空 BLOB 列 `token_ciphertext`。历史行保留 NULL。新签发的令牌只在内存中处理明文，哈希与密文在同一条 INSERT 中保存。鉴权仍只使用 SHA-256 哈希。AES-256-GCM 以客户端 ID 作为附加认证数据，列中依次保存 12 字节 IV、16 字节认证标签和密文。撤销时在同一条 UPDATE 中清空密文。加密文件 `app/aigc-mcp-encryption.key` 独立于 SQLite，首次签发时创建，权限为 0600。备份和恢复要同时保护匹配的文件与数据库。
+
+迁移只向前执行。回滚旧程序时保留新增列和加密文件，旧程序可以继续按哈希鉴权，无法复制，回滚期间签发的 Key 只有哈希。旧程序撤销时可能保留密文，再次升级后仍按撤销状态拒绝读取。

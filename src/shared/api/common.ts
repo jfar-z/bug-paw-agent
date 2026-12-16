@@ -24,6 +24,8 @@ export const ApiErrorCodeSchema = Type.Union([
   Type.Literal("MCP_UPLOAD_QUOTA_EXCEEDED"),
   Type.Literal("MCP_OPERATION_FAILED"),
   Type.Literal("MCP_CLIENT_NOT_FOUND"),
+  Type.Literal("MCP_KEY_LEGACY"),
+  Type.Literal("MCP_KEY_STORAGE_FAILED"),
   Type.Literal("MCP_ACCESS_DENIED"),
   Type.Literal("MCP_INTERFACE_UNAVAILABLE"),
   Type.Literal("MCP_ASSET_NOT_FOUND"),

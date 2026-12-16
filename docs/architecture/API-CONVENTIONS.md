@@ -62,3 +62,11 @@ Agent 工具 `media_library_delete({libraryId,fileIds})` 需要独立工具白�
 已登录工作台调用 `POST /api/v1/workflows/:id/run-batch`，例如 `{"inputs":{"prompt":"测试"},"count":3,"requestKey":"batch-123","confirmPublicTransfer":true}`。次数必须是 1 至 10 的整数。文件和公网传输确认沿用单次运行契约。HTTP 202 返回 `{"runIds":["运行 ID 1","运行 ID 2","运行 ID 3"]}`，数组包含整批受理的 ID，按 FIFO 入队顺序排列。相同 requestKey、工作流、输入及次数的重试返回同一数组，修改其中业务参数并复用键返回 400 CONFLICT。校验失败返回 400 VALIDATION_FAILED，整批不入队。
 
 通过 `GET /api/v1/workflow-runs/:id` 查询成员的 status、queueReason、startedAt 和 queueOrder。队首启动前取消时可观察下一成员，实际启动后锁定该运行 ID。取消操作只作用于指定 ID。已有单次运行接口和 Agent 工具继续使用原契约。
+
+## AIGC MCP 客户端 Key
+
+工作台登录后，`GET /api/v1/aigc/mcp/clients` 的 `clients[]`、签发和编辑响应的 `client` 均包含必填布尔字段 `canCopyKey`。客户端有效且保存了密文时为 true。先检查 `revokedAt`，其余为 false 的记录属于仅存哈希的历史客户端。摘要不包含明文、密文或哈希，列表不尝试解密。
+
+仅当用户主动复制时调用 `POST /api/v1/aigc/mcp/clients/:id/copy-key`，无需请求体。HTTP 200 返回 `{token: string}`，与签发时的原始令牌完全一致。两种含明文的响应均为 `Cache-Control: no-store`。不得将令牌放入 URL、错误详情、日志或浏览器持久化存储。
+
+每次校验管理会话和有效客户端。未登录、会话失效或仅提供外部 Bearer 令牌返回 401 AUTH_REQUIRED，跨来源浏览器请求返回 403 ORIGIN_REJECTED。客户端不存在或已撤销返回 404 MCP_CLIENT_NOT_FOUND，历史 Key 返回 409 MCP_KEY_LEGACY。读取或解密失败、摘要不匹配、签发时加密或保存失败返回 500 MCP_KEY_STORAGE_FAILED。统一错误文档包含安全消息及 requestId。存储错误不改变授权或触发自动重签。

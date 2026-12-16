@@ -6,7 +6,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import * as z from "zod/v4";
 import { toSafePublicMessage } from "../core/errors";
-import { AigcMcpError, MCP_OPERATIONS, type AigcMcpClient, type AigcMcpService, type McpOperation } from "../aigc/aigc-mcp-service";
+import type { AigcMcpClient } from "../../shared/aigc-contracts";
+import { AigcMcpError, MCP_OPERATIONS, type AigcMcpService, type McpOperation } from "../aigc/aigc-mcp-service";
 import type { AuthService } from "./auth";
 import { sendApiError } from "./http";
 import { requireAuthentication } from "./protected";
@@ -33,6 +34,13 @@ export function registerAigcMcpRoutes(app: FastifyInstance, dependencies: Depend
         name: body.name, interfaceIds: body.interfaceIds as string[], operations: body.operations as McpOperation[],
       }));
     } catch (error) { return sendMcpError(reply, error); }
+  });
+
+  app.post<{ Params: { id: string } }>("/api/aigc/mcp/clients/:id/copy-key", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    if (!(await requireAuthentication(request, reply, dependencies.authService))) return;
+    try { return reply.send(dependencies.service.copyKey(request.params.id)); }
+    catch (error) { return sendMcpError(reply, error); }
   });
 
   app.patch<{ Params: { id: string } }>("/api/aigc/mcp/clients/:id", async (request, reply) => {
@@ -171,6 +179,6 @@ function sendMcpError(reply: FastifyReply, error: unknown) {
     : ["MCP_RATE_LIMIT", "MCP_QUOTA_EXCEEDED", "MCP_QUERY_TOO_FREQUENT", "MCP_UPLOAD_QUOTA_EXCEEDED"].includes(code) ? 429
     : code === "MCP_INPUT_TOO_LARGE" ? 413
     : code === "MCP_INPUT_INVALID" ? 400
-    : code === "MCP_OPERATION_FAILED" ? 500 : 409;
+    : code === "MCP_OPERATION_FAILED" || code === "MCP_KEY_STORAGE_FAILED" ? 500 : 409;
   return sendApiError(reply, status, code as ApiErrorCode, toSafePublicMessage(error, "MCP 请求处理失败"));
 }

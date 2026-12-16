@@ -1,11 +1,21 @@
 // @vitest-environment node
 
-import { mkdtemp, rm } from "node:fs/promises";
+import cookie from "@fastify/cookie";
+import Fastify from "fastify";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdtemp, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AigcTaskRecord } from "../../shared/aigc-contracts";
+import { hashPassword } from "../auth";
+import { registerApiV1Namespace } from "../http/api-versioning";
+import { createIdentityRepository } from "../identity/identity-repository";
+import { createDataPaths } from "../paths";
+import { registerAigcMcpRoutes } from "../routes/aigc-mcp";
+import { createAuthService } from "../routes/auth";
+import { registerOriginProtection } from "../routes/origin-protection";
 import { openDatabase } from "../database/database";
 import { runMigrations } from "../database/migrator";
 import { AigcMcpService } from "./aigc-mcp-service";
@@ -16,7 +26,7 @@ afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root,
 
 /** 令牌与任务归属使用真实数据库，生成上游以可观察的存根代替。 */
 describe("AIGC MCP 服务", () => {
-  it("创建的令牌只显示一次，撤销后立即失效", async () => {
+  it("撤销后令牌立即失效且删除密文", async () => {
     const fixture = await createFixture();
     try {
       const issued = await fixture.service.create({ name: "外部绘图", interfaceIds: ["interface-1"], operations: ["list", "run"] });
@@ -25,9 +35,130 @@ describe("AIGC MCP 服务", () => {
       expect(fixture.service.authenticate(issued.token)?.id).toBe(issued.client.id);
       expect(fixture.service.authenticate("invalid")).toBeUndefined();
       await fixture.service.revoke(issued.client.id);
+      expect(fixture.service.listClients()[0]).toMatchObject({ canCopyKey: false, revokedAt: expect.any(String) });
+      expect(fixture.database.readOne("SELECT token_ciphertext FROM aigc_mcp_clients")).toEqual({ token_ciphertext: null });
       expect(fixture.service.authenticate(issued.token)).toBeUndefined();
       await expect(fixture.service.list(issued.client, { offset: 0 })).rejects.toMatchObject({ code: "MCP_ACCESS_DENIED" });
     } finally { fixture.close(); }
+  });
+
+  it("两个客户端重开后仍能独立复制，接口下线不影响复制，密文错配不能取回", async () => {
+    const first = await createFixture();
+    const a = await first.service.create({ name: "甲", interfaceIds: ["interface-1"], operations: ["list"] });
+    const b = await first.service.create({ name: "乙", interfaceIds: ["interface-1"], operations: ["list"] });
+    first.close();
+    expect((await stat(first.keyFile)).mode & 0o777).toBe(0o600);
+    const bytes = await readFile(first.paths.databaseFile);
+    for (const value of [a.token, b.token, await readFile(first.keyFile)]) expect(bytes.includes(value)).toBe(false);
+
+    const { service, database, getInterface, close } = await createFixture(first.paths.rootDir);
+    try {
+      getInterface.mockResolvedValue(undefined);
+      for (const issued of [a, b, a]) expect(service.copyKey(issued.client.id)).toEqual({ token: issued.token });
+      expect(service.listClients()).toHaveLength(2);
+      database.write("UPDATE aigc_mcp_clients SET token_ciphertext = (SELECT token_ciphertext FROM aigc_mcp_clients WHERE id = ?) WHERE id = ?",
+        [b.client.id, a.client.id]);
+      expect(() => service.copyKey(a.client.id)).toThrow(/解密失败/);
+      expect(service.authenticate(a.token)).toEqual(a.client);
+      expect(service.copyKey(b.client.id)).toEqual({ token: b.token });
+    } finally { close(); }
+  });
+
+  it("从 011 升级中断后可重试，保留上传归属及历史 Key 的鉴权和编辑能力", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bugpaw-mcp-upgrade-"));
+    roots.push(root);
+    const paths = await createDataPaths(root);
+    const db = openDatabase(paths.databaseFile);
+    const token = `bpmcp_${randomBytes(32).toString("base64url")}`;
+    try {
+      runMigrations(db, { throughVersion: 11 });
+      db.write("INSERT INTO aigc_mcp_clients VALUES (?,?,?,?,?,?,NULL)",
+        ["old", "旧", createHash("sha256").update(token).digest("hex"), '["interface-1"]', '["list"]', new Date().toISOString()]);
+      db.write("INSERT INTO aigc_mcp_uploads VALUES ('file','old','test.png','image/png',1,?)", [new Date().toISOString()]);
+      expect(() => db.transaction(() => { runMigrations(db); throw new Error("模拟迁移中断"); })).toThrow("模拟迁移中断");
+      expect(db.readOne("SELECT 1 FROM schema_migrations WHERE version = 12")).toBeUndefined();
+      runMigrations(db);
+      expect(db.read("PRAGMA foreign_key_check")).toEqual([]);
+      expect(db.readOne("SELECT client_id FROM aigc_mcp_uploads")).toEqual({ client_id: "old" });
+    } finally { db.close(); }
+    const { service, close } = await createFixture(root);
+    try {
+      expect(service.listClients()[0]).toMatchObject({ id: "old", canCopyKey: false });
+      const edited = await service.update("old", { name: "改名", interfaceIds: ["interface-1"], operations: ["run"] });
+      expect(edited.canCopyKey).toBe(false);
+      expect(service.authenticate(token)).toEqual(edited);
+      expect(() => service.copyKey("old")).toThrow(/历史 Key/);
+    } finally { close(); }
+  });
+
+  it("管理接口每次校验真实会话，禁止缓存，文件丢失或撤销后不返回明文", async () => {
+    const { service, database, keyFile, paths, close } = await createFixture();
+    const app = Fastify();
+    try {
+      const repository = createIdentityRepository(database);
+      const password = randomBytes(24).toString("hex");
+      await repository.initializeUser({ id: "owner", password: await hashPassword(password), displayName: "测试", now: new Date().toISOString() });
+      const authService = createAuthService(paths, { identityRepository: repository });
+      await app.register(cookie);
+      registerApiV1Namespace(app);
+      registerOriginProtection(app);
+      registerAigcMcpRoutes(app, { service, authService });
+      const login = async () => {
+        const result = await authService.login(password, "local");
+        if (result.status !== "authenticated") throw new Error("测试登录未通过");
+        return result.token;
+      };
+      const session = await login();
+      const headers = { cookie: `pi_agent_session=${session}` };
+      const base = "/api/v1/aigc/mcp/clients";
+      const payload = { name: "新客户端", interfaceIds: ["interface-1"], operations: ["list"] };
+      const issued = await app.inject({ method: "POST", url: base, headers, payload });
+      expect(issued.statusCode).toBe(201);
+      expect(issued.headers["cache-control"]).toBe("no-store");
+      const { client, token } = issued.json();
+      const summary = { ...payload, id: client.id, createdAt: client.createdAt, canCopyKey: true };
+      expect(client).toEqual(summary);
+      expect((await app.inject({ method: "GET", url: base, headers })).json()).toEqual({ clients: [summary] });
+      expect((await app.inject({ method: "PATCH", url: `${base}/${client.id}`, headers, payload })).json()).toEqual({ client: summary });
+      const url = `${base}/${client.id}/copy-key`;
+      const copy = (requestHeaders: Record<string, string>) => app.inject({ method: "POST", url, headers: requestHeaders });
+      const withoutSession: Record<string, string>[] = [{}, { authorization: `Bearer ${token}` }];
+      for (const h of withoutSession) {
+        const denied = await copy(h);
+        expect(denied.statusCode).toBe(401);
+        expect(denied.json().error).toEqual({ code: "AUTH_REQUIRED", message: "请先登录", requestId: expect.any(String) });
+      }
+      expect((await copy({ ...headers, origin: "https://other.invalid" })).statusCode).toBe(403);
+      await authService.logout(session);
+      expect((await copy(headers)).statusCode).toBe(401);
+      headers.cookie = `pi_agent_session=${await login()}`;
+      const success = await copy(headers);
+      expect(success.statusCode).toBe(200);
+      expect(success.headers["cache-control"]).toBe("no-store");
+      expect(success.json()).toEqual({ token });
+
+      const file = await readFile(keyFile);
+      await unlink(keyFile);
+      const failed = await copy(headers);
+      expect(failed.statusCode).toBe(500);
+      expect(failed.json().error).toEqual({ code: "MCP_KEY_STORAGE_FAILED",
+        message: "复制 MCP Key 时解密失败，请检查加密文件与数据库是否完整且匹配", requestId: expect.any(String) });
+      expect((await app.inject({ method: "POST", url: base, headers, payload })).statusCode).toBe(500);
+      await expect(stat(keyFile)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(service.authenticate(token)).toEqual(summary);
+      expect(service.listClients()).toEqual([summary]);
+      await writeFile(keyFile, file, { mode: 0o600 });
+      expect((await copy(headers)).json()).toEqual({ token });
+      database.write("UPDATE aigc_mcp_clients SET token_ciphertext = NULL WHERE id = ?", [client.id]);
+      const legacy = await copy(headers);
+      expect(legacy.statusCode).toBe(409);
+      expect(legacy.json().error).toEqual({ code: "MCP_KEY_LEGACY",
+        message: "历史 Key 无法再次复制。若已遗失，请签发新 Key 并更新客户端配置。", requestId: expect.any(String) });
+      await service.revoke(client.id);
+      const revoked = await copy(headers);
+      expect(revoked.statusCode).toBe(404);
+      expect(revoked.json().error).toEqual({ code: "MCP_CLIENT_NOT_FOUND", message: "MCP 客户端不存在或已撤销", requestId: expect.any(String) });
+    } finally { await app.close(); close(); }
   });
 
   it("编辑授权保留原令牌，并对已认证请求即时应用接口及操作变更", async () => {
@@ -38,8 +169,8 @@ describe("AIGC MCP 服务", () => {
       const hashBefore = fixture.database.readOne<{ token_hash: string }>("SELECT token_hash FROM aigc_mcp_clients WHERE id = ?", [issued.client.id])?.token_hash;
       const staleClient = { ...issued.client };
       const updated = await fixture.service.update(issued.client.id, { name: "新名称", interfaceIds: ["interface-2"], operations: ["list"] });
-      expect(updated).toMatchObject({ id: issued.client.id, name: "新名称", createdAt: issued.client.createdAt });
-      expect(updated).not.toHaveProperty("token");
+      expect(updated).toEqual({ ...issued.client, name: "新名称", interfaceIds: ["interface-2"], operations: ["list"] });
+      expect(fixture.service.copyKey(updated.id)).toEqual({ token: issued.token });
       expect(fixture.service.authenticate(issued.token)).toEqual(updated);
       expect(fixture.database.readOne<{ token_hash: string }>("SELECT token_hash FROM aigc_mcp_clients WHERE id = ?", [issued.client.id])?.token_hash).toBe(hashBefore);
       expect((await fixture.service.list(staleClient, {})).interfaces.map((item) => item.id)).toEqual(["interface-2"]);
@@ -145,10 +276,12 @@ describe("AIGC MCP 服务", () => {
   });
 });
 
-async function createFixture() {
-  const root = await mkdtemp(join(tmpdir(), "bugpaw-mcp-test-"));
-  roots.push(root);
-  const database = openDatabase(join(root, "test.sqlite3"));
+async function createFixture(existingRoot?: string) {
+  const root = existingRoot ?? await mkdtemp(join(tmpdir(), "bugpaw-mcp-test-"));
+  if (!existingRoot) roots.push(root);
+  const paths = await createDataPaths(root);
+  const keyFile = join(paths.appDir, "aigc-mcp-encryption.key");
+  const database = openDatabase(paths.databaseFile);
   runMigrations(database);
   const item = { id: "interface-1", name: "图片", description: "图片生成", protocol: "openai", capability: "image-edit",
     channelId: "channel-1", enabled: true, toolPublishEnabled: false, mcpPublishEnabled: true, config: { model: "gpt-image" },
@@ -163,7 +296,7 @@ async function createFixture() {
     records.push(task);
     return task;
   });
-  const service = new AigcMcpService({ database,
+  const service = new AigcMcpService({ database, keyFile,
     interfaces: { get: getInterface } as never,
     connections: { read: async () => ({ channels: [{ id: "channel-1", enabled: true, type: "openai" }] }) } as never,
     workflows: {} as never,
@@ -176,5 +309,5 @@ async function createFixture() {
     publicFiles: {} as never,
     tasks: { listRecords: async () => records, createRun, get: async (id: string) => records.find((task) => task.id === id) } as never,
   });
-  return { service, database, item, getInterface, createRun, records, removeInput, close: () => database.close() };
+  return { service, database, paths, keyFile, item, getInterface, createRun, records, removeInput, close: () => database.close() };
 }

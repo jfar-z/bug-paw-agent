@@ -409,14 +409,21 @@ export interface AigcInterfaceInput {
 /** 外部 MCP 令牌的可授权操作。 */
 export type AigcMcpOperation = "list" | "run" | "get" | "cancel" | "upload" | "download";
 
-/** 管理界面只读取客户端元数据，令牌明文仅在签发响应出现。 */
+/** 客户端摘要不包含任何凭据。 */
 export interface AigcMcpClient {
+  /** 有效且已保存密文，实际解密仅在复制时执行。 */
+  canCopyKey: boolean;
   id: string;
   name: string;
   interfaceIds: string[];
   operations: AigcMcpOperation[];
   createdAt: string;
   revokedAt?: string;
+}
+
+/** 仅供管理会话主动复制单个客户端的原始令牌。 */
+export interface AigcMcpKeyResponse {
+  token: string;
 }
 
 /** AIGC 任务状态。 */
